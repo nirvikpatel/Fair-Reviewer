@@ -5,12 +5,7 @@ import { useData } from "../state/data";
 import { href } from "../lib/router";
 import { Badge, Callout, RuleBadge, Spinner } from "./ui";
 
-interface Candidate { id: string; name: string; worksCount: number; citedBy: number; institution: string; orcid: string }
-interface LiveWork {
-  id: string; title: string; year: number; nAuthors: number;
-  topic: { id: string; name: string } | null;
-  authors: { id: string; name: string; institutions: { id: string; name: string; country: string }[] }[];
-}
+import { authorWorks, searchAuthors, type Candidate, type LiveWork } from "../lib/openalex";
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -22,7 +17,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 /** Fetch a real researcher from OpenAlex and write them into the graph as a reviewer. */
 async function addReviewer(c: Candidate, log: (s: string) => void): Promise<{ coauthors: number; works: number; embedded: boolean }> {
   log("Fetching their 2019–2026 publications from OpenAlex");
-  const { works } = await api<{ works: LiveWork[] }>(`/api/openalex/works?author=${encodeURIComponent(c.id)}`);
+  const works: LiveWork[] = await authorWorks(c.id);
 
   log("Writing the reviewer, their papers and affiliations into the graph");
   await graph.query(
@@ -118,8 +113,7 @@ export function LiveReviewer({ onClose }: { onClose: () => void }) {
     setErr(null);
     setBusy(true);
     try {
-      const r = await api<{ results: Candidate[] }>(`/api/openalex/authors?q=${encodeURIComponent(q.trim())}`);
-      setResults(r.results);
+      setResults(await searchAuthors(q));
     } catch (e) {
       setErr((e as Error).message);
     } finally {

@@ -54,6 +54,13 @@ function layered(g: EvidenceGraph, width: number, height: number) {
   return pos;
 }
 
+function maxColumn(g: EvidenceGraph): number {
+  const pos = layered(g, 1000, 1000);
+  const cols = new Map<number, number>();
+  for (const p of Object.values(pos)) cols.set(Math.round(p.x), (cols.get(Math.round(p.x)) || 0) + 1);
+  return Math.max(1, ...cols.values());
+}
+
 /** Ring members (or everything, if there are none) on an outer circle; the rest grouped in the middle. */
 function ringed(g: EvidenceGraph, width: number, height: number) {
   const outer = g.nodes.filter((n) => n.kind === "ring");
@@ -70,7 +77,7 @@ function ringed(g: EvidenceGraph, width: number, height: number) {
   });
   inner.forEach((n, i) => {
     pos[n.id] = inner.length <= 3
-      ? { x: cx + (i - (inner.length - 1) / 2) * Math.min(160, rx * 0.5), y: cy }
+      ? { x: cx + (i - (inner.length - 1) / 2) * Math.max(160, Math.min(175, rx * 0.7)), y: cy }
       : { x: cx, y: cy + (i - (inner.length - 1) / 2) * 62 };
   });
   return pos;
@@ -103,7 +110,11 @@ export function PathGraph({ data, height = 320, layout = "chain", onSelect, edge
         data: { id: e.id, source: e.source, target: e.target, label: e.label, color: EDGE_COLORS[e.kind], style: e.kind === "soft" ? "dashed" : "solid", arrow: e.kind === "ring" ? "triangle" : "none" },
       })),
     ];
-    const positions = layout === "chain" ? layered(data, width, height) : ringed(data, width, height);
+    // Lay out on a canvas big enough for the nodes, then let fit() zoom to the container.
+    const W = Math.max(width, 680);
+    const tallest = layout === "chain" ? maxColumn(data) : 0;
+    const H = Math.max(height, layout === "chain" ? tallest * 60 + 40 : 420);
+    const positions = layout === "chain" ? layered(data, W, H) : ringed(data, W, H);
     const instance = cytoscape({
       container: ref.current,
       elements,

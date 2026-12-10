@@ -57,9 +57,11 @@ def main() -> int:
         stats = dict(conn.execute(
             "MATCH (r:Reviewer) WITH count(r) AS reviewers "
             "MATCH (s:Submission) WITH reviewers, count(s) AS submissions "
-            "MATCH (w:Work) RETURN reviewers, submissions, count(w) AS works").fetchone())
+            "MATCH (w:Work) WHERE NOT coalesce(w.synthetic, false) "
+            "RETURN reviewers, submissions, count(w) AS works").fetchone())
+        real_people = sum(1 for p in people.values() if not p["synthetic"])
         print(f"graph: {stats['reviewers']} reviewers, {stats['submissions']} submissions, "
-              f"{stats['works']} publications, {len(people)} people")
+              f"{stats['works']} real publications, {real_people} real researchers")
 
         conflicts: list[dict] = []
         for rule in ("conflict-author", "conflict-coauthor", "conflict-institution",
@@ -77,19 +79,31 @@ def main() -> int:
         print(f"conflicted reviewer-paper pairs: {len(found_pairs | declared_pairs)}; "
               f"not in any declared list: {len(undeclared)}")
 
+        hard_pairs = {(r["reviewer"], r["submission"]) for r in conflicts if r["rule"] != "SHARED_COAUTHORS"}
         baseline = [dict(r) for r in conn.execute(
             "MATCH (r:Reviewer)-[:REVIEWED]->(s:Submission) RETURN r.id AS reviewer, s.id AS submission").fetchall()]
         bad = [b for b in baseline if (b["reviewer"], b["submission"]) in found_pairs]
-        print(f"first-round (topic-matching) assignments: {len(baseline)}; with an undetected conflict: {len(bad)}")
+        bad_hard = [b for b in bad if (b["reviewer"], b["submission"]) in hard_pairs]
+        print(f"round-one assignments (topic matching + declared conflicts): {len(baseline)}; "
+              f"with a conflict the declarations missed: {len(bad)} "
+              f"({len(bad_hard)} direct, {len(bad) - len(bad_hard)} hidden ties only)")
 
-        rings: dict[frozenset, dict] = {}
-        for row in run("ring-cycles"):
-            rings.setdefault(frozenset(row["members"]), row)
-        print(f"rings found: {len(rings)}")
+        # Cycles that share members are one ring (the app does the same union).
+        cycles = run("ring-cycles")
+        rings: list[set[str]] = []
+        for row in cycles:
+            members = set(row["members"])
+            overlapping = [r for r in rings if r & members]
+            for r in overlapping:
+                rings.remove(r)
+                members |= r
+            rings.append(members)
+        print(f"cycles of FAVORED edges: {len(cycles)}; rings (cycles merged by shared members): {len(rings)}")
         all_members: set[str] = set()
-        for members, row in rings.items():
-            names = [people[m]["name"] for m in row["members"]]
-            print(f"  ring of {len(members)}: {' -> '.join(names)} (papers {', '.join(row['papers'])})")
+        for members in rings:
+            longest = max((c for c in cycles if set(c["members"]) <= members), key=lambda c: len(c["members"]))
+            names = [people[m]["name"] for m in longest["members"]]
+            print(f"  ring of {len(members)}: {' -> '.join(names)} -> {names[0]} (papers {', '.join(longest['papers'])})")
             all_members |= members
         real_in_rings = [m for m in all_members if not people[m]["synthetic"]]
         if real_in_rings:

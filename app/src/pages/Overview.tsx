@@ -91,6 +91,26 @@ export default function Overview() {
         </div>
       </section>
 
+      <section aria-label="Two-minute tour" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {[
+          { n: 1, title: "See the ring", text: "Four reviewers favouring each other in a loop", to: href("ring"), icon: <Orbit size={15} /> },
+          { n: 2, title: "Open a conflict", text: "The path and the papers behind a hidden tie", to: href("conflicts"), icon: <ShieldAlert size={15} /> },
+          { n: 3, title: "Assign fairly", text: "Topic matching alone vs. the graph-aware pick", to: href("assign"), icon: <ShieldCheck size={15} /> },
+          { n: 4, title: "Ask the graph", text: "AI answers where every citation is re-checked", to: href("ask"), icon: <Bot size={15} /> },
+          { n: 5, title: "Run the Cypher", text: "Every query behind the app, editable", to: href("explore"), icon: <GitFork size={15} /> },
+        ].map((s) => (
+          <a key={s.n} href={s.to} className="card group flex gap-3 px-4 py-3 transition-colors hover:border-brand-400/30">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-500/15 text-[13px] font-semibold text-brand-300">{s.n}</span>
+            <span className="min-w-0">
+              <span className="flex items-center gap-1.5 text-[14px] font-medium text-white">
+                {s.title} <span className="text-slate-500 transition-transform group-hover:translate-x-0.5">{s.icon}</span>
+              </span>
+              <span className="block text-[12.5px] leading-snug text-slate-400">{s.text}</span>
+            </span>
+          </a>
+        ))}
+      </section>
+
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3" glow="brand">
           <CardTitle icon={<ShieldCheck size={17} />}>What changes when the assignment can see the graph</CardTitle>

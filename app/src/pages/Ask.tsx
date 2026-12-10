@@ -110,8 +110,8 @@ function Steps({ steps, running }: { steps: Step[]; running: boolean }) {
 
 function ToolRunner() {
   const { base, analysis, policy } = useReady();
-  const [tool, setTool] = useState("ring_report");
-  const [args, setArgs] = useState('{}');
+  const [tool, setTool] = useState("check_conflict");
+  const [args, setArgs] = useState('{"reviewer_id": "SYN-P3", "submission_id": "S-33"}');
   const [out, setOut] = useState<string>("");
   const examples: Record<string, string> = {
     find_entity: '{"query": "Rowan Vale"}',
@@ -135,12 +135,12 @@ function ToolRunner() {
     <Card>
       <CardTitle icon={<Wrench size={16} />}>Run a tool yourself (no AI)</CardTitle>
       <p className="-mt-2 mb-3 text-[13px] text-slate-400">These are the exact tools the assistant calls. They run on the graph in this tab and return evidence ids.</p>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <select className="input sm:w-56" value={tool} onChange={(e) => { setTool(e.target.value); setArgs(examples[e.target.value]); }}>
+      <div className="flex flex-col gap-2">
+        <select className="input" value={tool} onChange={(e) => { setTool(e.target.value); setArgs(examples[e.target.value]); }}>
           {Object.keys(TOOL_IMPLS).map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
         <input className="input font-mono text-[12.5px]" value={args} onChange={(e) => setArgs(e.target.value)} />
-        <button className="btn-primary shrink-0" onClick={run}><Play size={14} /> Run</button>
+        <button className="btn-primary self-start" onClick={run}><Play size={14} /> Run</button>
       </div>
       {out && <pre className="mt-3 max-h-80 overflow-auto rounded-xl bg-black/40 p-3 font-mono text-[11.5px] leading-relaxed text-slate-300">{out}</pre>}
     </Card>

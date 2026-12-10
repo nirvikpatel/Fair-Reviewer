@@ -53,6 +53,7 @@ export async function conflictEvidence(c: Conflict, base: BaseData, policy: Poli
   const workIds = new Set<string>();
   const cypher: ConflictEvidence["cypher"] = [];
 
+  let sharedShown = 0;
   const extraIds = new Set<string>();
   for (const h of c.hits) {
     if (!base.people.has(h.author)) extraIds.add(h.author);
@@ -127,6 +128,9 @@ export async function conflictEvidence(c: Conflict, base: BaseData, policy: Poli
         { r: c.reviewer, a: h.author, via: h.via },
       );
       for (const m of rows) {
+        // Keep the picture readable: at most 8 shared co-authors drawn; the sentence lists them all.
+        if (!nodes.has(m.m) && sharedShown >= 8) continue;
+        if (!nodes.has(m.m)) sharedShown += 1;
         addNode({ id: m.m, label: m.name, kind: "person", synthetic: m.syn, sub: "Shared co-author" });
         edges.push({ id: `rm:${m.m}`, source: c.reviewer, target: m.m, label: `CO-AUTHORS · ${m.y1}`, kind: "soft" });
         edges.push({ id: `ma:${m.m}:${h.author}`, source: m.m, target: h.author, label: `CO-AUTHORS · ${m.y2}`, kind: "soft" });
