@@ -5,16 +5,13 @@ import "@fontsource-variable/geist-mono";
 import "./styles.css";
 import App from "./App";
 import { DataProvider } from "./state/data";
+import { reloadForNewVersion } from "./lib/recover";
 
 // After a new deploy, a tab still running the old version can ask for code files
-// that no longer exist. Reload once to pick up the new version (at most once a minute).
+// that no longer exist. Reload to pick up the new version; if that is not allowed
+// any more, the error reaches the page's error boundary, which explains it.
 window.addEventListener("vite:preloadError", (event) => {
-  const key = "fair-reviewer.reloaded-at";
-  const last = Number(sessionStorage.getItem(key) || 0);
-  if (Date.now() - last < 60_000) return;
-  event.preventDefault();
-  sessionStorage.setItem(key, String(Date.now()));
-  window.location.reload();
+  if (reloadForNewVersion()) event.preventDefault();
 });
 
 createRoot(document.getElementById("root")!).render(

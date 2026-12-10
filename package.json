@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --config app/vite.config.ts",
-    "build": "vite build --config app/vite.config.ts",
+    "build": "node scripts/assets-history.mjs save && vite build --config app/vite.config.ts && node scripts/assets-history.mjs restore",
     "preview": "wrangler dev",
     "typecheck": "tsc -p app/tsconfig.json --noEmit && tsc -p worker/tsconfig.json --noEmit",
     "deploy": "npm run build && wrangler deploy",

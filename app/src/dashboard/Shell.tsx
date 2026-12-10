@@ -9,6 +9,7 @@ import { GithubIcon } from "../components/GithubIcon";
 import { Button, cx, Spinner } from "../components/ui";
 import { LINKS } from "../content/facts";
 import { LoadingScreen } from "./LoadingScreen";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { DemoGuide, OwnGuide } from "./Guides";
 
 const loadAsk = () => import("./Ask");
@@ -267,7 +268,7 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
           <div className="ml-auto flex items-center gap-2 text-sm">
             {data.busy && (
               <span className="hidden items-center gap-2 text-muted-foreground sm:flex">
-                <Spinner size={13} /> Updating
+                <Spinner size={13} /> Updating results
               </span>
             )}
             <Button variant="ghost" size="sm" onClick={() => setGuide(mode)} aria-label={mode === "demo" ? "About this demo" : "How to use your own data"}>
@@ -276,9 +277,11 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8 md:px-8">
-          <Suspense fallback={<div className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner size={14} /> Loading</div>}>
-            {content}
-          </Suspense>
+          <ErrorBoundary compact key={`${mode}-${page}`}>
+            <Suspense fallback={<div className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner size={14} /> Loading</div>}>
+              {content}
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
 

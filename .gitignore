@@ -10,3 +10,4 @@ __pycache__/
 .venv/
 data/.cache/
 worker/worker-configuration.d.ts.bak
+.assets-history/

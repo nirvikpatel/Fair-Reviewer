@@ -1,16 +1,32 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import { useRoute } from "./lib/router";
-import { Spinner } from "./components/ui";
+import { Spinner, buttonClass } from "./components/ui";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 const Landing = lazy(() => import("./pages/Landing"));
 const Judges = lazy(() => import("./pages/Judges"));
 const Dashboard = lazy(() => import("./dashboard/Shell"));
 
+/** Shown while a page's code downloads. After a few seconds it says so and offers a reload. */
 function Fallback() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSlow(true), 8000);
+    return () => window.clearTimeout(id);
+  }, []);
   return (
-    <div className="flex min-h-screen items-center justify-center">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
       <Spinner />
+      <p className="text-sm text-muted-foreground">Loading Fair Reviewer</p>
+      {slow && (
+        <div className="mt-2 max-w-xs text-sm text-muted-foreground">
+          <p>This is taking longer than usual. A slow connection, or a page opened before the latest update, can cause it.</p>
+          <button className={buttonClass("outline", "sm", "mt-3")} onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -29,11 +45,13 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <LazyMotion features={domAnimation} strict>
-        <Suspense fallback={<Fallback />}>
-          {route.area === "landing" && <Landing />}
-          {route.area === "judges" && <Judges />}
-          {route.area === "app" && <Dashboard page={route.page} arg={route.arg} query={route.query} />}
-        </Suspense>
+        <ErrorBoundary key={route.area}>
+          <Suspense fallback={<Fallback />}>
+            {route.area === "landing" && <Landing />}
+            {route.area === "judges" && <Judges />}
+            {route.area === "app" && <Dashboard page={route.page} arg={route.arg} query={route.query} />}
+          </Suspense>
+        </ErrorBoundary>
       </LazyMotion>
     </MotionConfig>
   );

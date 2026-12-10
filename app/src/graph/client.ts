@@ -42,6 +42,9 @@ class GraphClient implements GraphLike {
     worker.onerror = (ev) => {
       for (const p of this.pending.values()) p.reject(new Error(ev.message || "The graph engine failed to start."));
       this.pending.clear();
+      // A worker file from an older deploy cannot load; start fresh next time.
+      worker.terminate();
+      if (this._worker === worker) this._worker = null;
     };
     return worker;
   }

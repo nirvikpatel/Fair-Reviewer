@@ -2,7 +2,7 @@ import { m } from "motion/react";
 import { TriangleAlert } from "lucide-react";
 import { useData } from "../state/data";
 import { Logo } from "../components/Logo";
-import { LinkButton } from "../components/ui";
+import { LinkButton, buttonClass } from "../components/ui";
 
 export function LoadingScreen() {
   const { step, pct, error, status } = useData();
@@ -16,8 +16,13 @@ export function LoadingScreen() {
               <TriangleAlert size={16} /> The graph could not load
             </div>
             <p className="mt-2 text-sm text-muted-foreground">{error}</p>
-            <p className="mt-2 text-sm text-muted-foreground">Fair Reviewer needs a recent browser with WebAssembly and Web Workers. Try reloading the page.</p>
-            <LinkButton href="/" className="mt-4">Back to the home page</LinkButton>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Reloading usually fixes it, for example after the site was updated while this page was open. Fair Reviewer needs a recent browser with WebAssembly and Web Workers.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button className={buttonClass("primary", "md")} onClick={() => window.location.reload()}>Reload</button>
+              <LinkButton href="/">Home page</LinkButton>
+            </div>
           </div>
         ) : (
           <div className="mt-8">

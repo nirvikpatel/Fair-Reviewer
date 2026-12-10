@@ -326,6 +326,8 @@ npx wrangler dev                    # http://localhost:8787 (the AI needs `npx w
 npx wrangler login
 python3 -c "import secrets; print(secrets.token_urlsafe(36), end='')" | npx wrangler secret put AGENT_SECRET   # required
 npm run deploy                                  # builds the app, deploys Worker + assets
+# The build keeps earlier builds' code files for 7 days (scripts/assets-history.mjs),
+# so a tab opened before a deploy keeps working; a tab that still misses a file reloads itself.
 npx wrangler secret put OPENALEX_API_KEY        # optional: server-side, cached OpenAlex lookups
 ```
 
