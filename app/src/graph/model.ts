@@ -27,7 +27,7 @@ export const RULES: Record<Rule, { label: string; short: string; severity: "hard
     short: "Declared",
     severity: "hard",
     color: "hard",
-    explain: "The reviewer listed this author as a conflict in their profile (simulated).",
+    explain: "The reviewer listed this author as a conflict. (In the demo, these lists are simulated.)",
   },
   SHARED_COAUTHORS: {
     label: "Hidden tie: shared co-authors",
@@ -84,6 +84,8 @@ export interface Submission {
   synthetic: boolean;
   sourceWork: string;
   doi: string;
+  /** The chair's own paper id from papers.csv (own committees only). */
+  ref?: string;
   authors: string[];
   topics: string[];
 }
@@ -110,8 +112,9 @@ export interface Conflict {
 export interface Review {
   reviewer: string;
   submission: string;
-  score: number;
-  confidence: number;
+  /** Null when an own committee lists an assignment without a score. */
+  score: number | null;
+  confidence: number | null;
 }
 
 export interface Ring {

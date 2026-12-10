@@ -7,7 +7,7 @@ import { Button, Card, Empty, PageHeader, RuleBadge, Segmented, SyntheticBadge, 
 import { Drawer } from "../components/Drawer";
 import { ConflictTitle, EvidencePanel } from "../components/EvidencePanel";
 import { PolicyButton } from "../components/PolicyPanel";
-import { pairKey } from "../graph/analysis";
+import { isBlocked, pairKey, paperLabel } from "../graph/analysis";
 import { RULES, type Conflict, type Rule } from "../graph/model";
 
 type Filter = "ALL" | Rule;
@@ -48,7 +48,7 @@ function ConflictMap({ onPick }: { onPick: (c: Conflict) => void }) {
         <span className="min-h-5">
           {hover ? (
             <>
-              <span className="font-medium text-foreground">{base.people.get(hover.reviewer)?.name}</span> and {hover.submission}:{" "}
+              <span className="font-medium text-foreground">{base.people.get(hover.reviewer)?.name}</span> and {paperLabel(base.submissionById.get(hover.submission), hover.submission)}:{" "}
               {hover.rules.map((r) => RULES[r].short).join(", ")}
             </>
           ) : (
@@ -92,7 +92,7 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
         if (!needle) return true;
         const s = base.submissionById.get(c.submission);
         const names = [c.reviewer, ...(s?.authors || [])].map((a) => base.people.get(a)?.name || "").join(" ");
-        return `${names} ${c.submission} ${s?.title}`.toLowerCase().includes(needle);
+        return `${names} ${c.submission} ${s?.ref || ""} ${s?.title}`.toLowerCase().includes(needle);
       })
       .sort((a, b) => {
         const sev = (x: Conflict) => (x.severity === "hard" ? (x.rules.includes("RING") ? 1 : 0) : 2);
@@ -101,9 +101,13 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
   }, [analysis, base, filter, text, onlyUndeclared]);
 
   const exportCsv = () => {
-    const out: (string | number)[][] = [["submission_id", "reviewer_openalex_id", "reviewer_name", "rules", "blocks_assignment", "declared"]];
+    const out: (string | number)[][] = [["paper_id", "submission_id", "reviewer_openalex_id", "reviewer_orcid", "reviewer_name", "rules", "blocks_assignment", "declared"]];
     for (const c of analysis.conflicts.values()) {
-      out.push([c.submission, c.reviewer, base.people.get(c.reviewer)?.name || c.reviewer, c.rules.map((r) => RULES[r].short).join("; "), c.severity === "hard" ? "yes" : "no", c.declared ? "yes" : "no"]);
+      const p = base.people.get(c.reviewer);
+      out.push([
+        base.submissionById.get(c.submission)?.ref || c.submission, c.submission, c.reviewer, p?.orcid || "", p?.name || c.reviewer,
+        c.rules.map((r) => RULES[r].short).join("; "), isBlocked(c, policy) ? "yes" : "no", c.declared ? "yes" : "no",
+      ]);
     }
     download("conflicts.csv", toCsv(out), "text/csv");
   };
@@ -183,7 +187,7 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
                             <div className="text-[13px] text-muted-foreground">{r?.institution}</div>
                           </td>
                           <td className="max-w-[320px]">
-                            <div className="font-mono text-xs text-muted-foreground">{c.submission}</div>
+                            <div className="font-mono text-xs text-muted-foreground">{paperLabel(s, c.submission)}</div>
                             <div className="line-clamp-1">{s?.title}</div>
                           </td>
                           <td>

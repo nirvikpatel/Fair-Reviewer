@@ -13,7 +13,7 @@
  */
 
 import {
-  agentSecret, budgetStub, capUsd, parseConversation, runAgentTurn, visitorLimits, LIMITS, type AgentEnv,
+  agentSecret, budgetStub, capUsd, parseConversation, promptMode, runAgentTurn, visitorLimits, LIMITS, type AgentEnv,
 } from "./agent";
 import { USD_PER_NEURON } from "./budget";
 import { HttpError, assertSameOrigin, errorResponse, ipKey, json, readJson } from "./http";
@@ -102,8 +102,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (path === "/api/agent") {
     if (method !== "POST") throw new HttpError(405, "method", "Use POST.");
     await limit(env.AGENT_LIMITER, `agent:${ip}`);
-    const messages = await parseConversation(await readJson(request, LIMITS.maxBodyBytes), secret);
-    return json(await runAgentTurn(env, messages, ip, secret));
+    const body = await readJson(request, LIMITS.maxBodyBytes);
+    const messages = await parseConversation(body, secret);
+    return json(await runAgentTurn(env, messages, ip, secret, promptMode(body)));
   }
   if (path === "/api/embed") {
     if (method !== "POST") throw new HttpError(405, "method", "Use POST.");

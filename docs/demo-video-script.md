@@ -1,4 +1,4 @@
-# Demo video script (about 2 minutes)
+# Demo video script (about 2 minutes 15 seconds)
 
 Record the live site at 1440×900 in a fresh window: https://fair-reviewer.nirvik.workers.dev
 Speak slowly; each block is about 15 to 20 seconds. The screen names below match the dashboard sidebar.
@@ -9,7 +9,7 @@ Start on the landing page. Let the hero graph draw itself.
 
 > "Conferences assign thousands of papers to reviewers, and conflict checks mostly trust what reviewers declare. Researchers have documented collusion rings: reviewers who quietly get assigned to each other's papers and score them up. Fair Reviewer finds these with a graph."
 
-Scroll once to "The pattern only a graph sees" so the ring loop animates, then click **Open the dashboard**.
+Scroll once to "The pattern only a graph sees" so the ring loop animates, then click **Explore the demo**. A pop-up explains what is real and what is simulated; hold it for two seconds, then click **Start exploring**.
 
 ## 0:20 The result (Overview)
 
@@ -43,15 +43,21 @@ Open **Assignment** and pick S-05.
 
 Optional (10 s): **Add a researcher**, search a well-known name, click Add: their real publications stream in and their conflicts appear.
 
-## 1:35 Ask the graph
+## 1:30 Ask the graph
 
 Open **Ask the graph** and click "Why can't Teodor Lind review S-33?".
 
 > "The AI can't guess. It can only walk the graph through tools, and every fact it states carries an evidence id. The app re-runs a Cypher check for each citation: green means the graph confirms it. Each answer, with every tool call and the nodes it touched, is written back into the graph as an audit trail."
 
-Click a green citation chip, then open **Audit log** for a second.
+Click a green citation chip.
 
-## 1:50 Close (For judges)
+## 1:45 Your own committee (Your data)
+
+Click **Your data** in the switch at the top. Close the pop-up with **Try the sample files** (or click that button on the page).
+
+> "That was the demo. Here is the same thing on a real committee: eight real recommender-systems papers and 24 real reviewers, from two CSV files with ORCID iDs. The files never leave the browser; only the ids go to OpenAlex. Seconds later, every screen shows this committee: six of its 24 current assignments have a conflict, and Fair Reviewer fixes all of them."
+
+## 2:00 Close (For judges)
 
 Open **For judges** and scroll to the architecture diagram.
 

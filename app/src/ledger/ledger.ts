@@ -9,9 +9,11 @@
  * Records are also kept in localStorage (this browser only) and replayed into
  * the graph on load, so the log survives a page reload.
  */
-import { graph } from "../graph/client";
+import { graph, type GraphLike } from "../graph/client";
+import type { DbName } from "../graph/protocol";
 
-const STORE_KEY = "fair-reviewer.ledger.v1";
+/** Each graph keeps its own log: the demo's decisions never mix with a real committee's. */
+const storeKey = (db: DbName) => (db === "own" ? "fair-reviewer.ledger.own.v1" : "fair-reviewer.ledger.v1");
 
 export interface DecisionRecord {
   type: "decision";
@@ -36,9 +38,9 @@ export interface AgentRunRecord {
 
 export type LedgerRecord = DecisionRecord | AgentRunRecord;
 
-function saved(): LedgerRecord[] {
+function saved(db: DbName = graph.target): LedgerRecord[] {
   try {
-    const raw = localStorage.getItem(STORE_KEY);
+    const raw = localStorage.getItem(storeKey(db));
     const list = raw ? (JSON.parse(raw) as LedgerRecord[]) : [];
     return Array.isArray(list) ? list.slice(-200) : [];
   } catch {
@@ -50,7 +52,7 @@ function persist(rec: LedgerRecord) {
   try {
     const list = saved();
     list.push(rec);
-    localStorage.setItem(STORE_KEY, JSON.stringify(list.slice(-200)));
+    localStorage.setItem(storeKey(graph.target), JSON.stringify(list.slice(-200)));
   } catch {
     /* storage full or disabled: the in-graph ledger still works */
   }
@@ -60,16 +62,16 @@ const TARGETS = `UNWIND $targets AS t
   OPTIONAL MATCH (p:Person {id: t}) OPTIONAL MATCH (s:Submission {id: t})
   WITH x, coalesce(p, s) AS n WHERE n IS NOT NULL`;
 
-async function write(rec: LedgerRecord) {
+async function write(rec: LedgerRecord, db: GraphLike = graph) {
   if (rec.type === "decision") {
-    await graph.query(
+    await db.query(
       `CREATE (x:Decision {id: $id, kind: $kind, note: $note, at: $at})
        WITH x ${TARGETS} CREATE (x)-[:ON]->(n)`,
       rec,
     );
     return;
   }
-  await graph.query(
+  await db.query(
     "CREATE (:AgentRun {id: $id, question: $question, answer: $answer, model: $model, at: $at, costUsd: $costUsd, " +
       "steps: $nSteps, verified: $verified, unverified: $unverified})",
     {
@@ -80,7 +82,7 @@ async function write(rec: LedgerRecord) {
     },
   );
   for (const [i, s] of rec.steps.entries()) {
-    await graph.query(
+    await db.query(
       `MATCH (x:AgentRun {id: $id})
        CREATE (x)-[:CALLED {step: $step}]->(t:ToolCall {tool: $tool, args: $args})
        WITH t AS x ${TARGETS} CREATE (x)-[:TOUCHED]->(n)`,
@@ -88,7 +90,7 @@ async function write(rec: LedgerRecord) {
     );
   }
   for (const c of rec.citations) {
-    await graph.query(
+    await db.query(
       `MATCH (x:AgentRun {id: $id})
        CREATE (x)-[:CITED {verified: $verified}]->(e:Evidence {ref: $ref, text: $text})
        WITH e AS x ${TARGETS} CREATE (x)-[:ABOUT]->(n)`,
@@ -105,10 +107,12 @@ export function onLedgerChange(fn: () => void) {
   };
 }
 
-export async function initLedger() {
-  for (const rec of saved()) {
+/** Replay this graph's saved log into it after it loads. */
+export async function initLedger(name: DbName) {
+  const db = graph.on(name);
+  for (const rec of saved(name)) {
     try {
-      await write(rec);
+      await write(rec, db);
     } catch {
       /* skip a record that no longer matches the graph */
     }
@@ -133,6 +137,6 @@ export function exportLedger(): string {
   return JSON.stringify({ exportedAt: new Date().toISOString(), records: saved() }, null, 2);
 }
 
-export function clearLedger() {
-  localStorage.removeItem(STORE_KEY);
+export function clearLedger(db: DbName = graph.target) {
+  localStorage.removeItem(storeKey(db));
 }

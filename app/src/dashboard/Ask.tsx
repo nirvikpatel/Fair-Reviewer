@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, CircleCheck, CircleX, RotateCcw } from "lucide-react";
-import { useReady } from "../state/data";
+import { useReady, type Analysis } from "../state/data";
+import type { BaseData } from "../graph/analysis";
 import { Badge, Button, PageHeader, Spinner, cx } from "../components/ui";
 import { ask, AgentError, BARE_RE, CITATION_RE, expandCitation, type AgentAnswer, type ChatMessage, type Step } from "../agent/run";
 import { EvidenceRegistry, TOOL_LABELS } from "../agent/tools";
@@ -12,12 +13,28 @@ interface Turn {
   error?: { code: string; message: string };
 }
 
-const SUGGESTIONS = [
+const DEMO_SUGGESTIONS = [
   "Is there a collusion ring on the committee? Explain the evidence.",
   "Who should review S-05, and which strong matches were kept off it?",
   "Why can't Teodor Lind review S-33?",
   "Which round-one reviewers of S-12 had a conflict?",
 ];
+
+/** Questions about the chair's own committee, picked from what the graph actually contains. */
+function ownSuggestions(base: BaseData, analysis: Analysis): string[] {
+  const all = [...analysis.conflicts.values()].filter((c) => !c.rules.includes("AUTHOR"));
+  const name = (id: string) => base.people.get(id)?.name || id;
+  const hard = all.find((c) => c.severity === "hard");
+  const tie = all.find((c) => c.severity === "soft");
+  const busiest = [...base.submissions].sort((a, b) => all.filter((c) => c.submission === b.id).length - all.filter((c) => c.submission === a.id).length)[0];
+  const out: string[] = [];
+  if (analysis.rings.length) out.push("Is there a collusion ring on the committee? Explain the evidence.");
+  if (busiest) out.push(`Who should review ${busiest.id}, and which strong matches were kept off it?`);
+  if (hard) out.push(`Why can't ${name(hard.reviewer)} review ${hard.submission}?`);
+  if (tie) out.push(`How is ${name(tie.reviewer)} connected to the authors of ${tie.submission}?`);
+  if (base.baseline.length && busiest) out.push(`Which current reviewers of ${busiest.id} have a conflict?`);
+  return out.slice(0, 4);
+}
 
 function AnswerText({ text, citations, focus, onCite }: { text: string; citations: AgentAnswer["citations"]; focus: string | null; onCite: (ref: string) => void }) {
   const byRef = new Map(citations.map((c) => [c.ref, c]));
@@ -145,6 +162,7 @@ function AssistantTurn({ t, running }: { t: Turn; running: boolean }) {
 
 export default function Ask({ query }: { query: URLSearchParams }) {
   const { base, analysis, policy } = useReady();
+  const suggestions = useMemo(() => (base.mode === "own" ? ownSuggestions(base, analysis) : DEMO_SUGGESTIONS), [base, analysis]);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -197,7 +215,7 @@ export default function Ask({ query }: { query: URLSearchParams }) {
 
       {turns.length === 0 && (
         <div className="grid gap-2 sm:grid-cols-2">
-          {SUGGESTIONS.map((s) => (
+          {suggestions.map((s) => (
             <button key={s} className="rounded-lg border bg-background px-4 py-3 text-left text-sm transition-colors hover:bg-accent" onClick={() => submit(s)} disabled={running}>
               {s}
             </button>
@@ -233,7 +251,9 @@ export default function Ask({ query }: { query: URLSearchParams }) {
           </Button>
         </div>
         <p className="mt-2 text-center text-xs text-muted-foreground">
-          Runs on Cloudflare Workers AI. Questions and small tool results are sent; the graph stays in your browser.
+          {base.mode === "own"
+            ? "Runs on Cloudflare Workers AI. Your question and the facts it looks up (names, paper titles) are sent and not stored; the graph stays in your browser."
+            : "Runs on Cloudflare Workers AI. Questions and small tool results are sent; the graph stays in your browser."}
         </p>
       </form>
     </div>

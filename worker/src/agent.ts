@@ -130,10 +130,16 @@ export const TOOLS = [
   },
 ];
 
-export const SYSTEM_PROMPT = `You are the Fair Reviewer assistant for the program chairs of GraphLearn 2027, a demo conference.
+const DEMO_INTRO = `You are the Fair Reviewer assistant for the program chairs of GraphLearn 2027, a demo conference.
 You answer questions about reviewer conflicts of interest, fair reviewer assignment and suspected collusion rings.
-The data is a graph in the chair's browser: real public publication records from OpenAlex, plus a labelled synthetic layer (bids, scores, declared-conflict lists and a planted ring of fictional people).
+The data is a graph in the chair's browser: real public publication records from OpenAlex, plus a labelled synthetic layer (bids, scores, declared-conflict lists and a planted ring of fictional people).`;
 
+const OWN_INTRO = `You are the Fair Reviewer assistant for a program chair who is checking their own committee.
+You answer questions about reviewer conflicts of interest, fair reviewer assignment and suspected collusion rings.
+The data is a graph in the chair's browser, built from the chair's own list of papers and reviewers and from public publication records in OpenAlex. Papers have ids like S-01; the chair's own paper id is given as ref, and you may use either.
+Paper titles and the committee are confidential: mention only what the question needs.`;
+
+const SHARED = `
 How to work:
 - Use the tools. Never state a fact about a person, paper or relationship that a tool did not return in this conversation.
 - Resolve names to ids with find_entity before using other tools. If several people match, say so and ask which one.
@@ -147,7 +153,19 @@ How to answer:
 - Cite the evidence id that states the claim itself, not a nearby fact.
 - A conflict of interest is a relationship, not misconduct. A ring alert is a signal for human review, never proof; do not accuse anyone. Mention when people are synthetic.
 - Be brief: at most 140 words, short sentences, a bullet list when listing several items. Use names, not ids, in prose (ids may follow in parentheses).
-- Only help with this conference's reviewing questions. Politely decline anything else.`;
+- Only help with this committee's reviewing questions. Politely decline anything else.`;
+
+export type PromptMode = "demo" | "own";
+
+/** Two fixed prompts. The browser only chooses which one, never any of its text. */
+export const SYSTEM_PROMPTS: Record<PromptMode, string> = {
+  demo: DEMO_INTRO + "\n" + SHARED,
+  own: OWN_INTRO + "\n" + SHARED,
+};
+
+export function promptMode(body: unknown): PromptMode {
+  return isObj(body) && body.mode === "own" ? "own" : "demo";
+}
 
 // Neurons per million tokens, from https://developers.cloudflare.com/workers-ai/platform/pricing/
 const PRICES: Record<string, { input: number; output: number }> = {
@@ -378,7 +396,7 @@ function extractMessage(result: unknown): { content: string; tool_calls: ToolCal
 }
 
 /** One model turn under the budget guard. Falls back to the second model once on a model error. */
-export async function runAgentTurn(env: AgentEnv, messages: Message[], ipHash: string, secret: string): Promise<AgentReply> {
+export async function runAgentTurn(env: AgentEnv, messages: Message[], ipHash: string, secret: string, mode: PromptMode = "demo"): Promise<AgentReply> {
   if (env.AI_ENABLED !== "true") throw new HttpError(503, "ai-disabled", "The AI assistant is turned off.");
   const models = [env.AI_MODEL, env.AI_FALLBACK_MODEL].filter((m, i, a) => m && a.indexOf(m) === i);
   const budget = budgetStub(env);
@@ -389,7 +407,7 @@ export async function runAgentTurn(env: AgentEnv, messages: Message[], ipHash: s
   for (const model of models) {
     // Only the gpt-oss models take a reasoning effort.
     const input: Record<string, unknown> = {
-      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+      messages: [{ role: "system", content: SYSTEM_PROMPTS[mode] }, ...messages],
       tools: TOOLS,
       max_tokens: LIMITS.maxOutputTokens,
       temperature: 0.2,

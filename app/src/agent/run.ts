@@ -51,11 +51,12 @@ export class AgentError extends Error {
 const MAX_ROUNDS = 8;
 const MAX_TOOL_CHARS = 6_500;
 
-async function callModel(messages: ChatMessage[], signal?: AbortSignal) {
+/** mode picks one of the Worker's two fixed system prompts: the demo conference, or the chair's own committee. */
+async function callModel(messages: ChatMessage[], mode: "demo" | "own", signal?: AbortSignal) {
   const res = await fetch("/api/agent", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ messages, mode }),
     signal,
   });
   const body = await res.json().catch(() => null);
@@ -115,7 +116,7 @@ export async function ask(
   let cost = 0;
 
   for (let round = 0; round <= MAX_ROUNDS; round++) {
-    const reply = await callModel(messages, signal);
+    const reply = await callModel(messages, ctx.base.mode, signal);
     cost += reply.costUsd || 0;
     const calls = reply.message.tool_calls || [];
     if (!calls.length || round === MAX_ROUNDS) {

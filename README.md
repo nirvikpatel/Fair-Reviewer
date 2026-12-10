@@ -24,6 +24,7 @@ Fairness costs almost nothing in expertise: for nearly every paper there is anot
 ## Contents
 
 - [Try it in 60 seconds](#try-it-in-60-seconds)
+- [Use your own committee](#use-your-own-committee)
 - [The problem](#the-problem)
 - [What it does](#what-it-does)
 - [How it uses Relate](#how-it-uses-relate)
@@ -42,14 +43,15 @@ Fairness costs almost nothing in expertise: for nearly every paper there is anot
 
 ## Try it in 60 seconds
 
-Works in Chrome, Edge, Firefox and Safari. Nothing to install, no login.
+Works in Chrome, Edge, Firefox and Safari. Nothing to install, no login. The dashboard has a **Demo / Your data** switch at the top; the demo is the default, and a short pop-up explains each mode the first time you see it.
 
-1. Open the **[landing page](https://fair-reviewer.nirvik.workers.dev)** and click **Open the dashboard**. The graph (7,174 nodes, 23,097 relationships) loads into Relate in your tab in about two seconds.
+1. Open the **[landing page](https://fair-reviewer.nirvik.workers.dev)** and click **Explore the demo**. The graph (7,174 nodes, 23,097 relationships) loads into Relate in your tab in about two seconds.
 2. **[Ring alert](https://fair-reviewer.nirvik.workers.dev/app/ring)**: four reviewers who never wrote together bid on each other's papers and scored them 9.4 on average, while independent reviewers gave the same papers 4.0.
 3. **[Conflicts](https://fair-reviewer.nirvik.workers.dev/app/conflicts)**: open any row to see the path in the graph, the publications behind it and the Cypher that found it.
 4. **[Assignment](https://fair-reviewer.nirvik.workers.dev/app/assign/S-05)**: compare "Topic matching alone" with "Fair Reviewer assigns", and see the strong matches kept off the paper and why.
 5. **[Ask the graph](https://fair-reviewer.nirvik.workers.dev/app/ask)**: click a suggested question. Green citation chips are facts the app re-checked against the graph with Cypher.
 6. **[Cypher console](https://fair-reviewer.nirvik.workers.dev/app/query)**: run any of the app's queries yourself, as a table or a graph.
+7. **[Your data](https://fair-reviewer.nirvik.workers.dev/app/setup)**: click **Try the sample files**. Eight real 2025 recommender-systems papers and 24 real reviewers become a graph in a few seconds, and every screen above now shows that committee.
 
 The **[brief for judges](https://fair-reviewer.nirvik.workers.dev/judges)** covers the pitch, the use case, how it uses Relate, where data lives and how it is secured, with diagrams.
 
@@ -76,6 +78,24 @@ cycles of FAVORED edges: 7; rings (cycles merged by shared members): 1
 all checks passed
 ```
 
+## Use your own committee
+
+Switch to **Your data** (or open [/app/setup](https://fair-reviewer.nirvik.workers.dev/app/setup)), add two CSV files and click **Build the graph**. Fair Reviewer looks up everyone's publications on OpenAlex from your browser, builds the graph in the tab with the same format and loader as the demo, and runs the same Cypher rules, screens, AI tools and exports.
+
+![Your data](docs/img/own-data.png)
+
+| File | Columns | Notes |
+|---|---|---|
+| `papers.csv` (required) | `paper_id, title, abstract, author_ids` | Author ids are ORCID iDs or OpenAlex author ids, separated by `;`. The abstract is optional and only used in the browser for topic matching. |
+| `reviewers.csv` (required) | `reviewer_id, name, declared_conflicts` | `reviewer_id` is an ORCID iD or OpenAlex id. `declared_conflicts` (optional) lists the people each reviewer declared. |
+| `pairs.csv` (optional) | `reviewer_id, paper_id, bid, assigned, score, affinity` | Anything you already know per pair. `assigned` adds the "current vs. Fair Reviewer" comparison; `bid` plus `score` enable the ring check; `affinity` replaces the built-in topic match with your system's score (for example TPMS or OpenReview affinities). |
+
+Header names are matched loosely (`Paper ID`, `paper_id` and `id` all work), files saved from Excel or Google Sheets work, and bids accept OpenReview's words (Very High … Very Low). Templates and the sample files ([`app/public/samples/`](app/public/samples/), built by [`data/make_sample.py`](data/make_sample.py)) are on the page. **Try the sample files** runs the live OpenAlex lookups like any upload; if the visitor's network has used up OpenAlex's free daily allowance, it loads the same sample as built earlier by the same code (`npm run sample-snapshot`, [`scripts/sample-snapshot.ts`](scripts/sample-snapshot.ts)) and says so, so the sample always works.
+
+**Where your data goes.** The files are parsed in the browser and never uploaded. Only ORCID iDs and OpenAlex ids are sent, to `api.openalex.org`. Topic matching uses TF-IDF vectors computed in the browser, so no paper text goes to an AI service. The built graph is kept in this browser's IndexedDB so it survives a reload; **Save committee file** downloads it and **Remove my data** deletes it. Ask the graph is the one exception: your question and the facts it looks up are sent to Workers AI (not stored), under a separate system prompt for real committees.
+
+**Limits.** 300 papers, 300 reviewers and 400 different people per committee without an OpenAlex key, because each person costs one OpenAlex request and keyless use shares a daily budget per network. A free OpenAlex API key, entered on the page and sent only to OpenAlex, raises the limit to 1,500 people. Each person's publications from the last 8 years are read, up to 200. Ids OpenAlex does not know are listed after the build: unknown reviewers are left out, and conflicts with unknown authors cannot be checked.
+
 ## The problem
 
 - **Collusion rings are real.** Michael Littman described groups of computer scientists who secretly agree to get assigned to each other's papers and review them favourably ([Communications of the ACM, 2021](https://cacm.acm.org/opinion/collusion-rings-threaten-the-integrity-of-computer-science-research/)).
@@ -84,11 +104,11 @@ all checks passed
 
 None of this can be answered by asking a chatbot: it means reading the publication history of hundreds of people and following chains between them, completely and repeatably. That is a graph query.
 
-**Who it is for:** program chairs and area chairs of conferences, journal editors, and grant-panel organisers. It also exports a conflict list that a chair can upload to OpenReview, which accepts custom conflicts ([docs](https://docs.openreview.net/how-to-guides/paper-matching-and-assignment/how-to-create-your-own-conflict-policy)).
+**Who it is for:** whoever assigns reviewers: program chairs and area chairs of conferences, journal editors, grant-panel organisers, thesis and award committees. The same graph pattern fits any panel that scores people's work; each new setting needs only its data and its conflict rules. It also exports a conflict list that a chair can upload to OpenReview, which accepts custom conflicts ([docs](https://docs.openreview.net/how-to-guides/paper-matching-and-assignment/how-to-create-your-own-conflict-policy)).
 
 ## What it does
 
-The site has three parts: a short landing page (`/`), the dashboard (`/app`) and a brief for judges (`/judges`).
+The site has three parts: a short landing page (`/`), the dashboard (`/app`) and a brief for judges (`/judges`). The dashboard shows either the demo or your own committee; the numbers below are the demo's.
 
 | Dashboard screen | What you see |
 |---|---|
@@ -99,7 +119,8 @@ The site has three parts: a short landing page (`/`), the dashboard (`/app`) and
 | **Ring alert** | The ring as a graph, plus four independent signals: the score gap, where the members' bids went, hidden ties between members, and every cycle. "Flag for human review" records a decision. |
 | **Ask the graph** | An AI assistant (gpt-oss-120b on Cloudflare Workers AI) that can only learn facts through graph tools and must cite them; every citation is re-checked. |
 | **Cypher console** | Every query behind the app, editable, with table and graph views, plus a log of every query the app has run. |
-| **Audit log** | Decisions and AI runs, stored in the same graph and linked to the people and papers they touched. Exportable as JSON. |
+| **Audit log** | Decisions and AI runs, stored in the same graph and linked to the people and papers they touched. Exportable as JSON. The demo and your own committee keep separate logs. |
+| **Your data** | Upload papers and reviewers as CSV, or try the sample files; see [Use your own committee](#use-your-own-committee). |
 
 ![Evidence for a conflict](docs/img/evidence.png)
 
@@ -108,9 +129,15 @@ The site has three parts: a short landing page (`/`), the dashboard (`/app`) and
 ![Assignment](docs/img/assign.png)
 
 <details>
-<summary>More screenshots: landing page, conflicts list, Cypher console, brief for judges</summary>
+<summary>More screenshots: landing page, the two explainer pop-ups, the sample committee, conflicts list, Cypher console, brief for judges</summary>
 
 ![Landing page](docs/img/landing.png)
+
+![Demo explainer](docs/img/guide-demo.png)
+
+![Your data explainer](docs/img/guide-own.png)
+
+![The sample committee's overview](docs/img/own-overview.png)
 
 ![Conflicts](docs/img/conflicts.png)
 
@@ -338,6 +365,8 @@ app/                 React + Vite front end
   src/dashboard/     Overview, Conflicts, Assign, Ring, Ask, Query (Cypher console), Audit
   src/components/    UI kit, evidence panel, graph and diagram components
   src/content/       headline numbers and links used before the graph loads
+  src/own/           "Your data": CSV parsing, the in-browser OpenAlex graph builder, IndexedDB storage
+  public/samples/    the sample committee for "Your data"
   public/data/       graphlearn-2027.json, the graph the browser loads
 worker/src/          Cloudflare Worker: API, budget guard, validation, OpenAlex proxy
 queries/             every Cypher query, shared by the app and scripts/verify.py
@@ -353,6 +382,7 @@ wrangler.jsonc       Cloudflare config: assets, AI, Durable Object, rate limits,
 - **Affiliations lag.** Same-institution conflicts come from publication affiliations, which can trail a move by a year.
 - **Signals, not verdicts.** A ring alert asks for human review. The planted ring shows the pattern; a real ring may be looser, which is why the app shows four separate signals.
 - **Live-added reviewers** get hidden ties only through people already in the graph.
+- **Your data needs ids, not names.** ORCID iDs or OpenAlex ids avoid matching the wrong person, at the cost of a little preparation. The built-in topic match for your data is word-based (TF-IDF), cruder than the demo's neural embeddings; upload your own `affinity` scores for better matching.
 - **Size.** Relate holds the graph in memory; a few hundred thousand nodes is comfortable in a browser tab. A full NeurIPS-scale committee would run from the `.rl` file on a laptop instead.
 - **Live lookups without a key** go straight from the visitor's browser to OpenAlex and use their own free allowance (about 100 searches a day). With `OPENALEX_API_KEY` set, they go through the Worker's cached proxy instead (60 lookups per visitor per day).
 

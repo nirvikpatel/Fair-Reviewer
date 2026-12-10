@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, ExternalLink } from "lucide-react";
 import type { BaseData } from "../graph/analysis";
-import { isBlocked } from "../graph/analysis";
+import { isBlocked, paperLabel } from "../graph/analysis";
 import { conflictEvidence, type ConflictEvidence } from "../graph/evidence";
 import type { Conflict, Policy } from "../graph/model";
 import { RULES } from "../graph/model";
@@ -17,7 +17,7 @@ export function ConflictTitle({ c, base }: { c: Conflict; base: BaseData }) {
     <div>
       <div className="text-xs text-muted-foreground">Reviewer and paper</div>
       <div className="mt-0.5 text-lg font-semibold tracking-tight">
-        {r?.name || c.reviewer} <span className="font-normal text-muted-foreground">and</span> {c.submission}
+        {r?.name || c.reviewer} <span className="font-normal text-muted-foreground">and</span> {paperLabel(s, c.submission)}
       </div>
       <div className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">{s?.title}</div>
     </div>

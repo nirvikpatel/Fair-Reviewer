@@ -11,6 +11,7 @@ export function SiteHeader({ active }: { active?: "judges" }) {
         <Logo />
         <nav className="hidden items-center gap-5 text-sm text-muted-foreground md:flex" aria-label="Site">
           <a href="/#how" className="hover:text-foreground">How it works</a>
+          <a href="/#use" className="hover:text-foreground">Use it</a>
           <a href="/#results" className="hover:text-foreground">Results</a>
           <a href="/#relate" className="hover:text-foreground">Built on Relate</a>
           <a href="/judges" className={active === "judges" ? "text-foreground" : "hover:text-foreground"}>For judges</a>
@@ -35,11 +36,12 @@ export function SiteFooter() {
         <div className="max-w-sm">
           <Logo />
           <p className="mt-3 leading-relaxed">
-            Built for the Relate by Neo4j Hackathon. Publication data from OpenAlex (CC0). The conference, bids, scores and the ring are simulated.
+            Built for the Relate by Neo4j Hackathon. Publication data from OpenAlex (CC0). In the demo, the conference, bids, scores and the ring are simulated.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-x-12 gap-y-2">
-          <a href="/app" className="hover:text-foreground">Dashboard</a>
+          <a href="/app" className="hover:text-foreground">Demo</a>
+          <a href="/app/setup" className="hover:text-foreground">Your data</a>
           <a href="/judges" className="hover:text-foreground">For judges</a>
           <a href={LINKS.repo} target="_blank" rel="noreferrer" className="hover:text-foreground">GitHub</a>
           <a href={LINKS.relate} target="_blank" rel="noreferrer" className="hover:text-foreground">Relate</a>

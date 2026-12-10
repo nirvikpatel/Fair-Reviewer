@@ -3,14 +3,17 @@
  * The graph does the connected work (paths, cycles, vector search); this file
  * only groups rows and runs the small assignment step.
  */
-import { graph } from "./client";
+import { graph, type GraphLike } from "./client";
 import { q } from "./queries";
+import type { DbName, GraphMeta } from "./protocol";
 import type {
   Assignment, AssignmentStats, Conflict, Person, Policy, Review, Ring, Rule, RuleHit, Submission,
 } from "./model";
 import { RULES } from "./model";
 
 export interface BaseData {
+  /** "demo" for the GraphLearn 2027 demo, "own" for a committee built from the visitor's files. */
+  mode: DbName;
   conferenceYear: number;
   people: Map<string, Person>;
   reviewers: string[];
@@ -21,7 +24,9 @@ export interface BaseData {
   bids: Map<string, string>;
   baseline: Review[];
   institutions: Map<string, string>;
-  counts: { works: number; people: number; institutions: number; coauthorLinks: number };
+  counts: { works: number; people: number; institutions: number; coauthorLinks: number; declared: number };
+  /** Lowest and highest topic match, for drawing relative bars. */
+  affinityRange: [number, number];
 }
 
 export const pairKey = (reviewer: string, submission: string) => `${reviewer}|${submission}`;
@@ -46,61 +51,98 @@ export async function fetchPeople(ids: string[]): Promise<Person[]> {
   return graph.rows<Person>(`MATCH (p:Person) WHERE p.id IN $ids RETURN ${PERSON_FIELDS}`, { ids });
 }
 
-export async function loadBase(conferenceYear: number): Promise<BaseData> {
-  const people = await graph.rows<Person>(
+async function count(db: GraphLike, cypher: string): Promise<number> {
+  const [row] = await db.rows<{ n: number }>(cypher);
+  return Number(row?.n || 0);
+}
+
+export async function loadBase(meta: GraphMeta, db: GraphLike = graph): Promise<BaseData> {
+  const conferenceYear = meta.conference.year;
+  const people = await db.rows<Person>(
     `MATCH (p:Person) WHERE p.reviewer OR p.author OR p.synthetic RETURN ${PERSON_FIELDS}`,
   );
-  const subs = await graph.rows<Omit<Submission, "topics">>(
+  const subs = await db.rows<Omit<Submission, "topics">>(
     `MATCH (s:Submission)
      OPTIONAL MATCH (s)<-[sb:SUBMITTED]-(a:Person)
      WITH s, a, sb ORDER BY sb.position
-     RETURN s.id AS id, s.title AS title, s.abstract AS abstract, coalesce(s.synthetic, false) AS synthetic,
-            coalesce(s.sourceWork, '') AS sourceWork, coalesce(s.doi, '') AS doi, collect(a.id) AS authors
+     RETURN s.id AS id, s.title AS title, coalesce(s.abstract, '') AS abstract, coalesce(s.synthetic, false) AS synthetic,
+            coalesce(s.sourceWork, '') AS sourceWork, coalesce(s.doi, '') AS doi, coalesce(s.ref, '') AS ref,
+            collect(a.id) AS authors
      ORDER BY id`,
   );
-  const topics = await graph.rows<{ id: string; topics: string[] }>(
+  const topics = await db.rows<{ id: string; topics: string[] }>(
     `MATCH (s:Submission)-[ab:ABOUT]->(t:Topic) WITH s, t ORDER BY ab.score DESC
      RETURN s.id AS id, collect(t.name) AS topics`,
   );
   const topicMap = new Map(topics.map((t) => [t.id, t.topics]));
   const submissions = subs.map((s) => ({ ...s, topics: topicMap.get(s.id) || [] }));
 
-  const aff = await graph.rows<{ reviewer: string; submission: string; affinity: number }>(q("all-affinities"));
-  const overlap = await graph.rows<{ submission: string; reviewer: string; topics: string[]; papers: number }>(
+  const aff = await db.rows<{ reviewer: string; submission: string; affinity: number | null }>(q("all-affinities"));
+  // Topic-match scores the chair uploaded (pairs.csv) replace the computed ones.
+  const given = await db.rows<{ reviewer: string; submission: string; affinity: number }>(
+    "MATCH (r:Reviewer)-[a:AFFINITY]->(s:Submission) RETURN r.id AS reviewer, s.id AS submission, a.score AS affinity",
+  );
+  const overlap = await db.rows<{ submission: string; reviewer: string; topics: string[]; papers: number }>(
     `MATCH (s:Submission)-[:ABOUT]->(t:Topic)<-[e:EXPERT_IN]-(r:Reviewer)
      RETURN s.id AS submission, r.id AS reviewer, collect(t.name) AS topics, sum(e.works) AS papers`,
   );
-  const bids = await graph.rows<{ reviewer: string; submission: string; level: string }>(
+  const bids = await db.rows<{ reviewer: string; submission: string; level: string }>(
     "MATCH (r:Reviewer)-[b:BID]->(s:Submission) RETURN r.id AS reviewer, s.id AS submission, b.level AS level",
   );
-  const baseline = await graph.rows<Review>(
+  const baseline = await db.rows<Review>(
     `MATCH (r:Reviewer)-[rv:REVIEWED]->(s:Submission)
      RETURN r.id AS reviewer, s.id AS submission, rv.score AS score, rv.confidence AS confidence`,
   );
-  const insts = await graph.rows<{ id: string; name: string }>(
+  const insts = await db.rows<{ id: string; name: string }>(
     "MATCH (i:Institution)<-[:AFFILIATED]-(:Reviewer) RETURN DISTINCT i.id AS id, i.name AS name",
   );
-  const [counts] = await graph.rows<BaseData["counts"]>(
-    `MATCH (w:Work) WHERE NOT coalesce(w.synthetic, false) WITH count(w) AS works
-     MATCH (p:Person) WHERE NOT coalesce(p.synthetic, false) WITH works, count(p) AS people
-     MATCH (i:Institution) WHERE NOT coalesce(i.synthetic, false) WITH works, people, count(i) AS institutions
-     MATCH ()-[c:COAUTHOR]->() RETURN works, people, institutions, count(c) AS coauthorLinks`,
-  );
+  // One count per query: an empty label must still give 0, not an empty result.
+  const counts: BaseData["counts"] = {
+    works: await count(db, "MATCH (w:Work) WHERE NOT coalesce(w.synthetic, false) RETURN count(w) AS n"),
+    people: await count(db, "MATCH (p:Person) WHERE NOT coalesce(p.synthetic, false) RETURN count(p) AS n"),
+    institutions: await count(db, "MATCH (i:Institution) WHERE NOT coalesce(i.synthetic, false) RETURN count(i) AS n"),
+    coauthorLinks: await count(db, "MATCH ()-[c:COAUTHOR]->() RETURN count(c) AS n"),
+    declared: await count(db, "MATCH ()-[d:DECLARED_CONFLICT]->() RETURN count(d) AS n"),
+  };
+
+  const affinity = new Map(aff.map((r) => [pairKey(r.reviewer, r.submission), Number(r.affinity ?? 0)]));
+  for (const g of given) affinity.set(pairKey(g.reviewer, g.submission), Number(g.affinity));
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of affinity.values()) {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  const affinityRange: [number, number] = Number.isFinite(lo) ? [lo, hi] : [0, 1];
 
   const peopleMap = new Map(people.map((p) => [p.id, p]));
   return {
+    mode: meta.mode === "own" ? "own" : "demo",
     conferenceYear,
     people: peopleMap,
     reviewers: people.filter((p) => p.reviewer).map((p) => p.id).sort((a, b) => nameOf(peopleMap, a).localeCompare(nameOf(peopleMap, b))),
     submissions,
     submissionById: new Map(submissions.map((s) => [s.id, s])),
-    affinity: new Map(aff.map((r) => [pairKey(r.reviewer, r.submission), r.affinity])),
+    affinity,
     topicOverlap: new Map(overlap.map((r) => [pairKey(r.reviewer, r.submission), { topics: r.topics, papers: r.papers }])),
     bids: new Map(bids.map((b) => [pairKey(b.reviewer, b.submission), b.level])),
     baseline,
     institutions: new Map(insts.map((i) => [i.id, i.name])),
     counts,
+    affinityRange,
   };
+}
+
+/** "S-03" in the demo; "S-03 · P17" when the chair's own file called the paper P17. */
+export function paperLabel(s: Submission | undefined, id?: string): string {
+  if (!s) return id || "";
+  return s.ref && s.ref !== s.id ? `${s.id} · ${s.ref}` : s.id;
+}
+
+/** A 0..1 position of a topic match between the lowest and highest in this graph. */
+export function relativeAffinity(base: BaseData, value: number): number {
+  const [lo, hi] = base.affinityRange;
+  return hi > lo ? (value - lo) / (hi - lo) : 1;
 }
 
 export function nameOf(people: Map<string, Person>, id: string): string {
@@ -115,11 +157,11 @@ const RULE_QUERIES = [
   "conflict-declared",
 ];
 
-export async function computeConflicts(policy: Policy, year: number): Promise<Map<string, Conflict>> {
+export async function computeConflicts(policy: Policy, year: number, db: GraphLike = graph): Promise<Map<string, Conflict>> {
   const params = policyParams(policy, year);
   const out = new Map<string, Conflict>();
   for (const name of RULE_QUERIES) {
-    const rows = await graph.rows<{
+    const rows = await db.rows<{
       reviewer: string; submission: string; rule: Rule; author: string;
       via: string[]; works: string[]; institution: string | null; lastYear: number | null;
     }>(q(name), params);
@@ -148,8 +190,8 @@ function finalize(c: Conflict) {
 }
 
 /** Union cycles that share members into one ring each, then gather the ring's evidence. */
-export async function computeRings(people: Map<string, Person>): Promise<Ring[]> {
-  const cycles = await graph.rows<{ members: string[]; papers: string[]; scores: number[] }>(q("ring-cycles"));
+export async function computeRings(people: Map<string, Person>, db: GraphLike = graph): Promise<Ring[]> {
+  const cycles = await db.rows<{ members: string[]; papers: string[]; scores: number[] }>(q("ring-cycles"));
   const parent = new Map<string, string>();
   const find = (x: string): string => {
     const p = parent.get(x) ?? x;
@@ -172,9 +214,9 @@ export async function computeRings(people: Map<string, Person>): Promise<Ring[]>
   for (const members of groups.values()) {
     members.sort();
     const mine = cycles.filter((c) => c.members.every((m) => members.includes(m)));
-    const scoreGap = await graph.rows<Ring["scoreGap"][number]>(q("ring-score-gap"), { members });
-    const bidFocus = await graph.rows<Ring["bidFocus"][number]>(q("ring-bid-focus"), { members });
-    const hiddenTies = await graph.rows<Ring["hiddenTies"][number]>(q("ring-hidden-ties"), { members });
+    const scoreGap = await db.rows<Ring["scoreGap"][number]>(q("ring-score-gap"), { members });
+    const bidFocus = await db.rows<Ring["bidFocus"][number]>(q("ring-bid-focus"), { members });
+    const hiddenTies = await db.rows<Ring["hiddenTies"][number]>(q("ring-hidden-ties"), { members });
     rings.push({
       id: `R${n++}`,
       members,

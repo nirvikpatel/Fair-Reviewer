@@ -7,6 +7,7 @@ import { CypherBlock } from "../components/CypherBlock";
 import { ringGraph, type EvidenceGraph } from "../graph/evidence";
 import { recordDecision } from "../ledger/ledger";
 import { pairKey } from "../graph/analysis";
+import { href } from "../lib/router";
 
 export default function RingPage() {
   const { base, analysis } = useReady();
@@ -19,7 +20,26 @@ export default function RingPage() {
   }, [ring, base.people]);
 
   if (!ring) {
-    return <PageHeader title="Ring alert" description="No group of reviewers favoured each other in a cycle." />;
+    const needs = base.bids.size === 0 || base.baseline.every((r) => r.score === null);
+    return (
+      <div>
+        <PageHeader title="Ring alert" description="No group of reviewers favoured each other in a cycle." />
+        <Card>
+          <CardBody className="space-y-2 text-sm leading-relaxed text-muted-foreground">
+            <p>
+              A ring is a loop of FAVORED links: reviewer A bid eagerly on B's paper and scored it 8 or more, B did the same for C, and so on back to A. The check runs as one
+              Cypher pattern, <code className="font-mono text-foreground">{"(a:Reviewer)-[:FAVORED]->{2,6}(a)"}</code>.
+            </p>
+            {needs && (
+              <p>
+                It needs bids and review scores. Add a <span className="font-medium text-foreground">pairs.csv</span> with the columns bid and score on the{" "}
+                <a className="font-medium text-foreground underline underline-offset-4" href={href("setup")}>Your data</a> page, or switch to the demo to see a planted ring.
+              </p>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+    );
   }
 
   const name = (id: string) => base.people.get(id)?.name || id;
@@ -36,7 +56,8 @@ export default function RingPage() {
     { label: "Declared conflicts", ok: declared === 0, text: declared === 0 ? "None of them listed each other." : `${declared} declared.` },
     { label: "Direct co-authorship", ok: direct === 0, text: direct === 0 ? "No two of them ever wrote a paper together." : `${direct} pairs did.` },
     { label: "Same institution", ok: insts === ring.members.length, text: `${insts} different institutions.` },
-    { label: "Topic matching", ok: true, text: "Their profiles copy each other's keywords, so text matching ranked them first." },
+    // Only the planted demo ring is known to have copied keywords.
+    ...(ring.synthetic ? [{ label: "Topic matching", ok: true, text: "Their profiles copy each other's keywords, so text matching ranked them first." }] : []),
   ];
 
   return (
@@ -64,8 +85,8 @@ export default function RingPage() {
           <CardBody>
             {g && <PathGraph data={g} layout="circle" height={400} />}
             <p className="mt-3 text-[13px] text-muted-foreground">
-              Arrows are FAVORED links: an eager bid plus a score of 8 or more on the other person's paper. Amber nodes are the two people every member
-              co-wrote with.
+              Arrows are FAVORED links: an eager bid plus a score of 8 or more on the other person's paper.
+              {hubs.length > 0 && ` Amber nodes are the ${hubs.length === 1 ? "person" : `${hubs.length} people`} the members share as co-authors.`}
             </p>
           </CardBody>
         </Card>
@@ -147,7 +168,11 @@ export default function RingPage() {
                 ))}
               </tbody>
             </table>
-            <p className="mt-3 text-[13px] text-muted-foreground">Every pair of members shares {hubs.length} co-authors ({hubs.join(", ")}) but never wrote together.</p>
+            {hubs.length > 0 && (
+              <p className="mt-3 text-[13px] text-muted-foreground">
+                Members share {hubs.length === 1 ? "a co-author" : `${hubs.length} co-authors`} ({hubs.map(name).join(", ")}){direct === 0 ? " but never wrote together" : ""}.
+              </p>
+            )}
           </CardBody>
         </Card>
       </div>

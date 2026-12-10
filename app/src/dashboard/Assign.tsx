@@ -6,7 +6,7 @@ import { download, toCsv } from "../lib/download";
 import { Badge, Button, Card, Disclosure, Meter, PageHeader, RuleBadge, SyntheticBadge, cx } from "../components/ui";
 import { PolicyButton } from "../components/PolicyPanel";
 import { LiveReviewer } from "../components/LiveReviewer";
-import { isBlocked, pairKey, topicOnly } from "../graph/analysis";
+import { isBlocked, pairKey, paperLabel, relativeAffinity, topicOnly } from "../graph/analysis";
 import { recordDecision } from "../ledger/ledger";
 
 function PaperDetail({ id }: { id: string }) {
@@ -29,8 +29,14 @@ function PaperDetail({ id }: { id: string }) {
     <div className="space-y-6">
       <div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span className="font-mono">{s.id}</span>
-          {s.synthetic ? <SyntheticBadge label="Fictional paper" /> : <span>Real 2025 paper, used as a stand-in submission</span>}
+          <span className="font-mono">{paperLabel(s)}</span>
+          {s.synthetic ? (
+            <SyntheticBadge label="Fictional paper" />
+          ) : base.mode === "demo" ? (
+            <span>Real 2025 paper, used as a stand-in submission</span>
+          ) : (
+            <span>From your papers.csv</span>
+          )}
           {s.sourceWork && (
             <a className="inline-flex items-center gap-1 hover:text-foreground" href={`https://openalex.org/${s.sourceWork}`} target="_blank" rel="noreferrer">
               OpenAlex <ExternalLink size={11} />
@@ -81,7 +87,7 @@ function PaperDetail({ id }: { id: string }) {
                     <span className="flex items-center gap-1.5 font-medium"><Check size={14} className="text-clean" /> {name(r.id)}</span>
                     <span className="tabular-nums text-muted-foreground">{r.affinity.toFixed(3)}</span>
                   </div>
-                  <div className="mt-1.5"><Meter value={(r.affinity - 0.6) / 0.35} /></div>
+                  <div className="mt-1.5"><Meter value={relativeAffinity(base, r.affinity)} /></div>
                   <div className="mt-1 text-[12.5px] text-muted-foreground">
                     {[r.bid && `bid: ${r.bid}`, overlap?.topics[0], r.overload && "one paper over the usual load"].filter(Boolean).join(" · ")}
                   </div>
@@ -118,25 +124,29 @@ function PaperDetail({ id }: { id: string }) {
         </div>
       )}
 
-      <Disclosure summary={`Round-one reviews (${roundOne.length})`}>
-        <ul className="divide-y">
-          {roundOne.map((r) => {
-            const c = analysis.conflicts.get(pairKey(r.reviewer, id));
-            return (
-              <li key={r.reviewer} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="min-w-0">
-                  <span className="block truncate">{name(r.reviewer)}</span>
-                  <span className="mt-0.5 flex flex-wrap gap-1">{c ? c.rules.map((x) => <RuleBadge key={x} rule={x} />) : <Badge tone="clean">No conflict</Badge>}</span>
-                </span>
-                <span className="shrink-0 text-right">
-                  <span className="text-lg font-semibold tabular-nums">{r.score}</span>
-                  <span className="text-xs text-muted-foreground"> /10</span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </Disclosure>
+      {roundOne.length > 0 && (
+        <Disclosure summary={`${base.mode === "own" ? "Your current assignment" : "Round-one reviews"} (${roundOne.length})`}>
+          <ul className="divide-y">
+            {roundOne.map((r) => {
+              const c = analysis.conflicts.get(pairKey(r.reviewer, id));
+              return (
+                <li key={r.reviewer} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span className="min-w-0">
+                    <span className="block truncate">{name(r.reviewer)}</span>
+                    <span className="mt-0.5 flex flex-wrap gap-1">{c ? c.rules.map((x) => <RuleBadge key={x} rule={x} />) : <Badge tone="clean">No conflict</Badge>}</span>
+                  </span>
+                  {r.score !== null && (
+                    <span className="shrink-0 text-right">
+                      <span className="text-lg font-semibold tabular-nums">{r.score}</span>
+                      <span className="text-xs text-muted-foreground"> /10</span>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Disclosure>
+      )}
 
       <div className="flex items-center gap-3">
         <Button
@@ -155,7 +165,7 @@ function PaperDetail({ id }: { id: string }) {
 }
 
 export default function Assign({ arg }: { arg: string | null }) {
-  const { base, analysis } = useReady();
+  const { base, analysis, info } = useReady();
   const [text, setText] = useState("");
   const [live, setLive] = useState(false);
   const selected = arg || base.submissions[0]?.id;
@@ -168,19 +178,23 @@ export default function Assign({ arg }: { arg: string | null }) {
   }, [base, text]);
 
   const exportCsv = () => {
-    const rows: (string | number)[][] = [["submission_id", "title", "reviewer_openalex_id", "reviewer_name", "topic_match", "bid"]];
+    const rows: (string | number)[][] = [["paper_id", "submission_id", "title", "reviewer_openalex_id", "reviewer_orcid", "reviewer_name", "topic_match", "bid"]];
     for (const a of analysis.fair) {
       const s = base.submissionById.get(a.submission)!;
-      for (const r of a.reviewers) rows.push([a.submission, s.title, r.id, base.people.get(r.id)?.name || r.id, r.affinity.toFixed(4), r.bid || ""]);
+      for (const r of a.reviewers) {
+        const p = base.people.get(r.id);
+        rows.push([s.ref || a.submission, a.submission, s.title, r.id, p?.orcid || "", p?.name || r.id, r.affinity.toFixed(4), r.bid || ""]);
+      }
     }
     download("fair-assignment.csv", toCsv(rows), "text/csv");
   };
+  const hasBaseline = b.total > 0;
 
   return (
     <div>
       <PageHeader
         title="Assignment"
-        description="Three reviewers per paper, at most four papers each. Best topic match first, with every conflict and the ring kept off."
+        description={`${info.meta.reviewersPerPaper} reviewers per paper, at most ${info.meta.reviewerLoad} papers each. Best topic match first, with every conflict and the ring kept off.`}
         actions={
           <>
             <PolicyButton />
@@ -191,16 +205,29 @@ export default function Assign({ arg }: { arg: string | null }) {
       />
 
       <div className="mb-6 grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
-        {[
-          ["Slots with a conflict", b.hardConflicts, f.hardConflicts],
-          ["Ring members on each other's papers", b.ringInternal, f.ringInternal],
-          ["Average topic match", b.avgAffinity.toFixed(3), f.avgAffinity.toFixed(3)],
-        ].map(([label, x, y]) => (
+        {(hasBaseline
+          ? [
+              ["Slots with a conflict", b.hardConflicts, f.hardConflicts],
+              analysis.rings.length
+                ? ["Ring members on each other's papers", b.ringInternal, f.ringInternal]
+                : ["Slots with a hidden tie", b.softConflicts, f.softConflicts],
+              ["Average topic match", b.avgAffinity.toFixed(3), f.avgAffinity.toFixed(3)],
+            ]
+          : [
+              ["Slots with a conflict", null, f.hardConflicts],
+              ["Papers short of reviewers", null, f.papersShort],
+              ["Average topic match", null, f.avgAffinity.toFixed(3)],
+            ]
+        ).map(([label, x, y]) => (
           <div key={String(label)} className="bg-background px-5 py-4">
             <div className="text-[13px] text-muted-foreground">{label}</div>
             <div className="mt-1 flex items-center gap-2 tabular-nums">
-              <span className="text-muted-foreground" title="Round one">{x}</span>
-              <ArrowRight size={14} className="text-muted-foreground" aria-label="now" />
+              {x !== null && (
+                <>
+                  <span className="text-muted-foreground" title={base.mode === "own" ? "Your current assignment" : "Round one"}>{x}</span>
+                  <ArrowRight size={14} className="text-muted-foreground" aria-label="now" />
+                </>
+              )}
               <span className="text-xl font-semibold" title="Fair Reviewer">{y}</span>
             </div>
           </div>
@@ -226,7 +253,7 @@ export default function Assign({ arg }: { arg: string | null }) {
                     className={cx("w-full rounded-md px-3 py-2.5 text-left transition-colors", selected === s.id ? "bg-accent" : "hover:bg-accent/60")}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-mono text-muted-foreground">{s.id}</span>
+                      <span className="truncate font-mono text-muted-foreground">{paperLabel(s)}</span>
                       <span className="flex gap-1">
                         {s.synthetic && <SyntheticBadge />}
                         {fixed > 0 && <Badge tone="conflict">{fixed} fixed</Badge>}

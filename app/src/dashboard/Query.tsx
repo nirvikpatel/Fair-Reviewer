@@ -77,10 +77,40 @@ function toGraph(rows: Record<string, unknown>[]): EvidenceGraph | null {
 
 const cell = (v: unknown) => (v === null || v === undefined ? "null" : typeof v === "string" ? v : JSON.stringify(v));
 
+/** For your own committee: the same examples without the demo's planted ids. */
+const OWN_EXTRA = [
+  {
+    name: "hidden-ties-as-paths",
+    description: "Two-hop co-author paths from reviewers to paper authors they never wrote with.",
+    cypher:
+      "MATCH p = (r:Reviewer)-[:COAUTHOR]-(m:Person)-[:COAUTHOR]-(a:Author)\nWHERE r <> a AND NOT (r)-[:COAUTHOR]-(a)\nRETURN p LIMIT 12",
+  },
+  {
+    name: "any-ring-as-a-path",
+    description: "A cycle of favourable reviews, if your bids and scores contain one.",
+    cypher: "MATCH p = (a:Reviewer)-[:FAVORED]->{2,6}(a)\nRETURN p LIMIT 1",
+  },
+  EXTRA[2],
+  EXTRA[3],
+];
+
 export default function Query() {
-  const { base, policy } = useReady();
-  const defaults = useMemo(() => ({ ...policyParams(policy, base.conferenceYear), submission: "S-05", k: 5, members: ["SYN-P1", "SYN-P2", "SYN-P3", "SYN-P4"], from: "SYN-P1", to: "SYN-P4" }), [policy, base]);
-  const library = useMemo(() => [...EXTRA, ...QUERIES.map((q) => ({ name: q.name, description: q.description, cypher: q.cypher }))], []);
+  const { base, policy, analysis } = useReady();
+  const own = base.mode === "own";
+  const defaults = useMemo(() => {
+    if (!own) return { ...policyParams(policy, base.conferenceYear), submission: "S-05", k: 5, members: ["SYN-P1", "SYN-P2", "SYN-P3", "SYN-P4"], from: "SYN-P1", to: "SYN-P4" };
+    const tie = [...analysis.conflicts.values()].find((c) => c.severity === "soft") || [...analysis.conflicts.values()][0];
+    const author = tie ? base.submissionById.get(tie.submission)?.authors[0] : undefined;
+    return {
+      ...policyParams(policy, base.conferenceYear),
+      submission: base.submissions[0]?.id || "S-01",
+      k: 5,
+      members: analysis.rings[0]?.members || base.reviewers.slice(0, 4),
+      from: tie?.reviewer || base.reviewers[0],
+      to: author || base.reviewers[1] || base.reviewers[0],
+    };
+  }, [own, policy, base, analysis]);
+  const library = useMemo(() => [...(own ? OWN_EXTRA : EXTRA), ...QUERIES.map((q) => ({ name: q.name, description: q.description, cypher: q.cypher }))], [own]);
   const [selected, setSelected] = useState(library[0].name);
   const [cypher, setCypher] = useState(library[0].cypher);
   const [params, setParams] = useState("{}");
@@ -136,6 +166,7 @@ export default function Query() {
   }, []);
 
   const g = useMemo(() => (result ? toGraph(result.rows) : null), [result]);
+  const log = graph.log.filter((l) => l.db === base.mode);
   const desc = library.find((x) => x.name === selected)?.description;
 
   return (
@@ -200,9 +231,9 @@ export default function Query() {
       )}
 
       <div className="mt-6">
-        <Disclosure summary={`Every query the dashboard has run (${graph.log.length})`}>
+        <Disclosure summary={`Every query the dashboard has run on this graph (${log.length})`}>
           <ul className="max-h-80 space-y-2 overflow-y-auto">
-            {graph.log.slice(0, 60).map((l, i) => (
+            {log.slice(0, 60).map((l, i) => (
               <li key={i} className="rounded-md bg-subtle p-2">
                 <div className="mb-1 text-[11px] text-muted-foreground">{l.ms} ms · {l.rows} rows</div>
                 <pre className="whitespace-pre-wrap font-mono text-[11.5px]">{l.cypher.slice(0, 400)}</pre>

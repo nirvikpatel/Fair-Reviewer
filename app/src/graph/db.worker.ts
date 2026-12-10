@@ -1,8 +1,10 @@
 /// <reference lib="webworker" />
 /**
  * The Relate engine, running in a dedicated Web Worker so loading and queries
- * never block the page. The worker downloads the demo graph, loads it with the
- * same statements as data/pipeline/loader.py, and then answers Cypher queries.
+ * never block the page. The worker holds one in-memory database per graph:
+ * "demo" (downloaded from the site) and "own" (built in the browser from the
+ * visitor's files). Both are loaded with the same statements as
+ * data/pipeline/loader.py and answer Cypher queries addressed to them by name.
  */
 import init, { RelateDb } from "@relate/relate-wasm";
 import { isWasmTrap } from "@relate/relate-wasm/trap.js";
@@ -10,11 +12,12 @@ import wasmUrl from "@relate/relate-wasm/relate_bg.wasm?url";
 import schemaSrc from "../../../queries/schema.cypher?raw";
 import deriveSrc from "../../../queries/derive.cypher?raw";
 import { splitStatements } from "./queries";
-import type { DbRequest, DbResponse, GraphFile, LoadInfo } from "./protocol";
+import type { DbName, DbRequest, DbResponse, GraphFile, LoadInfo } from "./protocol";
 
 declare const self: DedicatedWorkerGlobalScope;
 
-let db: RelateDb | null = null;
+const dbs = new Map<DbName, RelateDb>();
+let engine: Promise<void> | null = null;
 let broken = false;
 
 const REL_SPECS: [string, string, string, string[]][] = [
@@ -27,6 +30,7 @@ const REL_SPECS: [string, string, string, string[]][] = [
   ["BID", "Person", "Submission", ["level"]],
   ["REVIEWED", "Person", "Submission", ["score", "confidence"]],
   ["DECLARED_CONFLICT", "Person", "Person", []],
+  ["AFFINITY", "Person", "Submission", ["score"]],
 ];
 const NODE_LABELS = ["Conference", "Person", "Institution", "Topic", "Work", "Submission"];
 
@@ -34,8 +38,12 @@ function post(msg: DbResponse) {
   self.postMessage(msg);
 }
 
-function exec(cypher: string, params?: unknown) {
-  if (!db) throw new Error("The graph is not loaded yet.");
+function startEngine(): Promise<void> {
+  if (!engine) engine = init({ module_or_path: wasmUrl }).then(() => undefined);
+  return engine;
+}
+
+function exec(db: RelateDb, cypher: string, params?: unknown) {
   const text = db.execute(cypher, params === undefined ? null : JSON.stringify(params));
   const env = JSON.parse(text) as {
     columns: string[];
@@ -48,80 +56,108 @@ function exec(cypher: string, params?: unknown) {
   return { columns: env.columns, rows: env.rows, stats: env.stats, elapsedMs: env.elapsed_ms ?? 0 };
 }
 
-async function load(url: string, id: number): Promise<LoadInfo> {
+function dbFor(name: DbName): RelateDb {
+  const db = dbs.get(name);
+  if (!db) throw new Error(name === "own" ? "Your committee is not loaded yet." : "The graph is not loaded yet.");
+  return db;
+}
+
+/**
+ * Build a fresh database from a graph file and swap it in only when it is
+ * complete, so a failed import never breaks the graph that was there before.
+ */
+async function load(name: DbName, source: { url: string } | { graph: GraphFile }, id: number): Promise<LoadInfo> {
   const t0 = performance.now();
   const progress = (step: string, pct: number) => post({ type: "progress", id, step, pct });
 
   progress("Starting the Relate engine (WebAssembly)", 4);
-  await init({ module_or_path: wasmUrl });
-  db = new RelateDb();
+  await startEngine();
   const engineMs = performance.now() - t0;
 
-  progress("Downloading the publication graph", 14);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Could not download the graph (${res.status}).`);
-  const graph = (await res.json()) as GraphFile;
-
-  progress("Creating the schema and indexes", 22);
-  for (const s of splitStatements(schemaSrc)) exec(s);
-
-  const batch = 2000;
-  let done = 0;
-  const totalNodes = NODE_LABELS.reduce((n, l) => n + (graph.nodes[l]?.length || 0), 0);
-  for (const label of NODE_LABELS) {
-    const rows = graph.nodes[label] || [];
-    for (let i = 0; i < rows.length; i += batch) {
-      exec(`UNWIND $rows AS row CREATE (n:${label}) SET n = row`, { rows: rows.slice(i, i + batch) });
-      done += Math.min(batch, rows.length - i);
-      progress(`Loading nodes: ${done.toLocaleString()} of ${totalNodes.toLocaleString()}`, 22 + (done / totalNodes) * 28);
-    }
+  let graph: GraphFile;
+  if ("url" in source) {
+    progress("Downloading the publication graph", 14);
+    const res = await fetch(source.url);
+    if (!res.ok) throw new Error(`Could not download the graph (${res.status}).`);
+    graph = (await res.json()) as GraphFile;
+  } else {
+    graph = source.graph;
   }
 
-  const totalRels = REL_SPECS.reduce((n, [t]) => n + (graph.rels[t]?.length || 0), 0);
-  done = 0;
-  for (const [type, start, end, props] of REL_SPECS) {
-    const rows = graph.rels[type] || [];
-    const assign = props.map((p, i) => `${p}: row[${i + 2}]`).join(", ");
-    const stmt =
-      `UNWIND $rows AS row MATCH (a:${start} {id: row[0]}) MATCH (b:${end} {id: row[1]}) ` +
-      `CREATE (a)-[:${type}${assign ? ` {${assign}}` : ""}]->(b)`;
-    for (let i = 0; i < rows.length; i += batch) {
-      exec(stmt, { rows: rows.slice(i, i + batch) });
-      done += Math.min(batch, rows.length - i);
-      progress(`Loading relationships: ${done.toLocaleString()} of ${totalRels.toLocaleString()}`, 50 + (done / totalRels) * 38);
+  const db = new RelateDb();
+  try {
+    progress("Creating the schema and indexes", 22);
+    for (const s of splitStatements(schemaSrc)) exec(db, s);
+
+    const batch = 2000;
+    let done = 0;
+    const totalNodes = Math.max(1, NODE_LABELS.reduce((n, l) => n + (graph.nodes[l]?.length || 0), 0));
+    for (const label of NODE_LABELS) {
+      const rows = graph.nodes[label] || [];
+      for (let i = 0; i < rows.length; i += batch) {
+        exec(db, `UNWIND $rows AS row CREATE (n:${label}) SET n = row`, { rows: rows.slice(i, i + batch) });
+        done += Math.min(batch, rows.length - i);
+        progress(`Loading nodes: ${done.toLocaleString()} of ${totalNodes.toLocaleString()}`, 22 + (done / totalNodes) * 28);
+      }
     }
+
+    const totalRels = Math.max(1, REL_SPECS.reduce((n, [t]) => n + (graph.rels[t]?.length || 0), 0));
+    done = 0;
+    for (const [type, start, end, props] of REL_SPECS) {
+      const rows = graph.rels[type] || [];
+      const assign = props.map((p, i) => `${p}: row[${i + 2}]`).join(", ");
+      const stmt =
+        `UNWIND $rows AS row MATCH (a:${start} {id: row[0]}) MATCH (b:${end} {id: row[1]}) ` +
+        `CREATE (a)-[:${type}${assign ? ` {${assign}}` : ""}]->(b)`;
+      for (let i = 0; i < rows.length; i += batch) {
+        exec(db, stmt, { rows: rows.slice(i, i + batch) });
+        done += Math.min(batch, rows.length - i);
+        progress(`Loading relationships: ${done.toLocaleString()} of ${totalRels.toLocaleString()}`, 50 + (done / totalRels) * 38);
+      }
+    }
+
+    progress("Adding expertise vectors and the vector index", 90);
+    // The dimension goes into the statement text, so it must be a plain integer.
+    const dim = Number(graph.meta?.embedding?.dim);
+    if (!Number.isInteger(dim) || dim < 2 || dim > 4096) throw new Error("The graph file has an invalid vector size.");
+    exec(db, `UNWIND $rows AS row MATCH (n:Person {id: row.id}) SET n.expertise = vector(row.v, ${dim}, FLOAT32)`, {
+      rows: Object.entries(graph.vectors.Reviewer).map(([pid, v]) => ({ id: pid, v })),
+    });
+    exec(db, `UNWIND $rows AS row MATCH (n:Submission {id: row.id}) SET n.embedding = vector(row.v, ${dim}, FLOAT32)`, {
+      rows: Object.entries(graph.vectors.Submission).map(([sid, v]) => ({ id: sid, v })),
+    });
+
+    progress("Deriving roles and FAVORED edges with Cypher", 95);
+    for (const s of splitStatements(deriveSrc)) exec(db, s);
+    exec(
+      db,
+      "CREATE VECTOR INDEX reviewer_expertise IF NOT EXISTS FOR (p:Reviewer) ON (p.expertise) " +
+        `OPTIONS {indexConfig: {\`vector.dimensions\`: ${dim}, \`vector.similarity_function\`: 'cosine'}}`,
+    );
+
+    const counts = exec(db, "MATCH (n) RETURN count(n) AS nodes").rows[0] as { nodes: number };
+    const rels = exec(db, "MATCH ()-[r]->() RETURN count(r) AS rels").rows[0] as { rels: number };
+    const version = exec(
+      db,
+      "CALL dbms.components() YIELD name, versions WHERE name = 'Relate' RETURN versions[0] AS v",
+    ).rows[0] as { v: string } | undefined;
+
+    const old = dbs.get(name);
+    dbs.set(name, db);
+    old?.free();
+    progress("Ready", 100);
+    return {
+      meta: graph.meta,
+      nodes: counts.nodes,
+      relationships: rels.rels,
+      engineVersion: version?.v || "",
+      loadMs: Math.round(performance.now() - t0),
+      engineMs: Math.round(engineMs),
+    };
+  } catch (err) {
+    if (dbs.get(name) !== db) db.free();
+    throw err;
   }
-
-  progress("Adding expertise vectors and the vector index", 90);
-  const dim = graph.meta.embedding.dim;
-  exec(`UNWIND $rows AS row MATCH (n:Person {id: row.id}) SET n.expertise = vector(row.v, ${dim}, FLOAT32)`, {
-    rows: Object.entries(graph.vectors.Reviewer).map(([id, v]) => ({ id, v })),
-  });
-  exec(`UNWIND $rows AS row MATCH (n:Submission {id: row.id}) SET n.embedding = vector(row.v, ${dim}, FLOAT32)`, {
-    rows: Object.entries(graph.vectors.Submission).map(([id, v]) => ({ id, v })),
-  });
-
-  progress("Deriving roles and FAVORED edges with Cypher", 95);
-  for (const s of splitStatements(deriveSrc)) exec(s);
-  exec(
-    "CREATE VECTOR INDEX reviewer_expertise IF NOT EXISTS FOR (p:Reviewer) ON (p.expertise) " +
-      `OPTIONS {indexConfig: {\`vector.dimensions\`: ${dim}, \`vector.similarity_function\`: 'cosine'}}`,
-  );
-
-  const counts = exec("MATCH (n) RETURN count(n) AS nodes").rows[0] as { nodes: number };
-  const rels = exec("MATCH ()-[r]->() RETURN count(r) AS rels").rows[0] as { rels: number };
-  const version = exec(
-    "CALL dbms.components() YIELD name, versions WHERE name = 'Relate' RETURN versions[0] AS v",
-  ).rows[0] as { v: string } | undefined;
-  progress("Ready", 100);
-  return {
-    meta: graph.meta,
-    nodes: counts.nodes,
-    relationships: rels.rels,
-    engineVersion: version?.v || "",
-    loadMs: Math.round(performance.now() - t0),
-    engineMs: Math.round(engineMs),
-  };
 }
 
 self.onmessage = async (ev: MessageEvent<DbRequest>) => {
@@ -132,13 +168,19 @@ self.onmessage = async (ev: MessageEvent<DbRequest>) => {
   }
   try {
     if (req.op === "load") {
-      const info = await load(req.url, req.id);
-      post({ type: "result", id: req.id, ok: true, result: info });
+      post({ type: "result", id: req.id, ok: true, result: await load(req.db, { url: req.url }, req.id) });
+    } else if (req.op === "loadData") {
+      post({ type: "result", id: req.id, ok: true, result: await load(req.db, { graph: req.graph }, req.id) });
     } else if (req.op === "query") {
-      post({ type: "result", id: req.id, ok: true, result: exec(req.cypher, req.params) });
+      post({ type: "result", id: req.id, ok: true, result: exec(dbFor(req.db), req.cypher, req.params) });
     } else if (req.op === "batch") {
-      const out = req.statements.map((s) => exec(s.cypher, s.params));
+      const db = dbFor(req.db);
+      const out = req.statements.map((s) => exec(db, s.cypher, s.params));
       post({ type: "result", id: req.id, ok: true, result: out });
+    } else if (req.op === "drop") {
+      dbs.get(req.db)?.free();
+      dbs.delete(req.db);
+      post({ type: "result", id: req.id, ok: true, result: null });
     }
   } catch (err) {
     if (isWasmTrap(err)) broken = true;

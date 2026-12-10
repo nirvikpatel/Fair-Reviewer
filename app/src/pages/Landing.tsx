@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ArrowRight, Database, FileCode2, Globe, Lock, Network, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, Database, FileCode2, FlaskConical, Globe, Lock, Network, ShieldCheck, Upload } from "lucide-react";
 import { SiteFooter, SiteHeader } from "../components/SiteChrome";
 import { HeroGraph } from "../components/landing/HeroGraph";
 import { RingLoop } from "../components/landing/RingLoop";
@@ -66,13 +66,16 @@ export default function Landing() {
             <Reveal delay={0.15}>
               <div className="mt-8 flex flex-wrap gap-3">
                 <LinkButton href="/app" variant="primary" size="lg">
-                  Open the dashboard <ArrowRight size={16} />
+                  Explore the demo <ArrowRight size={16} />
                 </LinkButton>
-                <LinkButton href="/judges" variant="outline" size="lg">
-                  Read the judge's brief
+                <LinkButton href="/app/setup" variant="outline" size="lg">
+                  Check your own committee
                 </LinkButton>
               </div>
-              <p className="mt-4 text-sm text-muted-foreground">No sign-up. The demo committee's graph, built from real publication records, loads in your browser in about two seconds.</p>
+              <p className="mt-4 text-sm text-muted-foreground">
+                No sign-up. Judging the hackathon?{" "}
+                <a href="/judges" className="font-medium text-foreground underline-offset-4 hover:underline">Read the brief</a>.
+              </p>
             </Reveal>
           </div>
           <div className="rounded-2xl border bg-background/70 p-4 shadow-sm backdrop-blur">
@@ -124,7 +127,7 @@ export default function Landing() {
       <Section id="how" eyebrow="How it works" title="Three steps, all inside your browser." className="border-t bg-subtle">
         <div className="grid gap-6 md:grid-cols-3">
           {[
-            { n: "01", icon: <Globe size={18} />, title: "Build the graph", text: `Real publication records from OpenAlex become ${FACTS.nodes.toLocaleString()} nodes: people, papers, institutions and co-authorship links.` },
+            { n: "01", icon: <Globe size={18} />, title: "Build the graph", text: `Papers, reviewers and their real publication records from OpenAlex become one graph of people, papers, institutions and co-authorship links (${FACTS.nodes.toLocaleString("en-US")} nodes in the demo).` },
             { n: "02", icon: <Network size={18} />, title: "Follow the connections", text: "Each rule is a Cypher graph pattern: recent co-authors, shared institutions, two-hop ties and cycles of favours. Relate runs them locally in milliseconds." },
             { n: "03", icon: <ShieldCheck size={18} />, title: "Assign with proof", text: "Fair Reviewer picks the best experts without conflicts. Every flag opens its path, the papers behind it and the query that found it." },
           ].map((s, i) => (
@@ -138,6 +141,71 @@ export default function Landing() {
             </Reveal>
           ))}
         </div>
+      </Section>
+
+      {/* Two ways to use it */}
+      <Section id="use" eyebrow="Two ways to use it" title="Explore the demo, or check your own committee." className="border-t">
+        <div className="grid gap-6 md:grid-cols-2">
+          {[
+            {
+              icon: <FlaskConical size={18} />,
+              tag: "Demo",
+              title: "GraphLearn 2027",
+              text: "A made-up conference built on real research records, so you can see every feature without uploading anything.",
+              points: [
+                `${FACTS.publications.toLocaleString("en-US")} real publications by ${FACTS.researchers.toLocaleString("en-US")} researchers, from OpenAlex`,
+                "Simulated bids, scores and declared conflicts",
+                "A planted ring of four fictional reviewers",
+              ],
+              href: "/app",
+              cta: "Explore the demo",
+              primary: true,
+            },
+            {
+              icon: <Upload size={18} />,
+              tag: "Your data",
+              title: "Your real committee",
+              text: "Add your papers and reviewers as two spreadsheets. Fair Reviewer finds everyone's publications and runs the same checks.",
+              points: [
+                "People identified by ORCID iD or OpenAlex id",
+                "Files read in your browser, never uploaded",
+                "Export conflicts and the assignment as CSV",
+              ],
+              href: "/app/setup",
+              cta: "Check your own committee",
+              primary: false,
+            },
+          ].map((c, i) => (
+            <Reveal key={c.tag} delay={i * 0.06} className="flex flex-col rounded-xl border p-6 md:p-8">
+              <div className="flex items-center gap-2 text-muted-foreground">
+                {c.icon}
+                <span className="font-mono text-xs uppercase tracking-wider">{c.tag}</span>
+              </div>
+              <h3 className="mt-5 text-xl font-semibold tracking-tight">{c.title}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{c.text}</p>
+              <ul className="mt-5 space-y-2 text-[14.5px]">
+                {c.points.map((p) => (
+                  <li key={p} className="flex gap-2.5">
+                    <Check size={16} className="mt-0.5 shrink-0 text-muted-foreground" /> {p}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-auto pt-7">
+                <LinkButton href={c.href} variant={c.primary ? "primary" : "outline"}>
+                  {c.cta} <ArrowRight size={15} />
+                </LinkButton>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+        <Reveal className="mt-10">
+          <div className="text-sm font-medium">Built for anyone who assigns reviewers</div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {["Conference program chairs", "Area chairs", "Journal editors", "Grant panels", "Thesis and award committees"].map((x) => (
+              <span key={x} className="rounded-full border px-3 py-1 text-sm text-muted-foreground">{x}</span>
+            ))}
+          </div>
+        </Reveal>
       </Section>
 
       {/* Ring */}
@@ -222,12 +290,15 @@ export default function Landing() {
           <Reveal>
             <h2 className="mx-auto max-w-2xl text-3xl font-semibold tracking-tight md:text-4xl">See it on a real research community.</h2>
             <p className="mx-auto mt-4 max-w-xl text-[17px] text-muted-foreground">
-              {FACTS.publications.toLocaleString()} real publications by {FACTS.researchers.toLocaleString()} researchers in graph neural networks, checked in your browser.
+              Start with the demo, {FACTS.publications.toLocaleString("en-US")} real publications checked in your browser. Then try it on your own committee.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <LinkButton href="/app" variant="primary" size="lg">Open the dashboard <ArrowRight size={16} /></LinkButton>
-              <LinkButton href={LINKS.repo} variant="outline" size="lg">View the source</LinkButton>
+              <LinkButton href="/app" variant="primary" size="lg">Explore the demo <ArrowRight size={16} /></LinkButton>
+              <LinkButton href="/app/setup" variant="outline" size="lg">Check your own committee</LinkButton>
             </div>
+            <p className="mt-6 text-sm text-muted-foreground">
+              <a href={LINKS.repo} target="_blank" rel="noreferrer" className="underline-offset-4 hover:text-foreground hover:underline">View the source</a>
+            </p>
           </Reveal>
         </div>
       </section>

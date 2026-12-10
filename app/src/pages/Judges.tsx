@@ -122,7 +122,10 @@ export default function Judges() {
 
           <section>
             <H2 id="use-case" kicker="Who it's for">A program chair, two weeks before reviews go out</H2>
-            <P>Users: conference program chairs and area chairs, journal editors, grant-panel organisers. The journey the dashboard supports:</P>
+            <P>
+              Users: conference program chairs and area chairs, journal editors, grant-panel organisers, thesis and award committees. The same pattern fits any panel that scores
+              people's work; each new setting needs only its data and its conflict rules. The journey the dashboard supports:
+            </P>
             <div className="mt-6">
               <Flow
                 steps={[
@@ -137,7 +140,11 @@ export default function Judges() {
           </section>
 
           <section>
-            <H2 id="tour" kicker="Product tour">Five places to click</H2>
+            <H2 id="tour" kicker="Product tour">Two modes, six places to click</H2>
+            <P>
+              The dashboard has a <span className="font-medium text-foreground">Demo / Your data</span> switch at the top. The demo (the default) is GraphLearn 2027, built on real
+              OpenAlex records with a simulated conference. Your data runs the same screens on a real committee from two CSV files; a one-click sample shows it working.
+            </P>
             <ul className="mt-6 divide-y rounded-lg border">
               {[
                 ["/app/ring", "Ring alert", "Four reviewers who never wrote together scored each other's papers 9.4 while others gave 4.0. One quantified path pattern finds the loop."],
@@ -145,6 +152,7 @@ export default function Judges() {
                 ["/app/assign/S-05", "Assignment", "Topic matching alone vs. the graph-aware pick, with the strong matches kept off and why. Add a real researcher live from OpenAlex."],
                 ["/app/ask", "Ask the graph", "An assistant that can only use graph tools. Every citation is re-checked: green means the graph confirms it."],
                 ["/app/query", "Cypher console", "Run any of the app's queries, as a table or a graph."],
+                ["/app/setup", "Your data", "Upload papers.csv and reviewers.csv (ORCID iDs or OpenAlex ids), or click Try the sample files: 8 real papers and 24 real reviewers in recommender systems, built into a graph in a few seconds."],
               ].map(([to, title, text]) => (
                 <li key={to}>
                   <a href={to} className="group flex items-start justify-between gap-4 px-4 py-4 hover:bg-subtle">
@@ -211,6 +219,10 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
                 ["Audit log (decisions, AI runs)", "the same graph, plus localStorage", "No"],
                 ["Your AI question and compact tool results", "sent to the Worker, then Workers AI", "Yes, only these; not logged or stored by the app"],
                 ["Live researcher lookup", "sent from the browser straight to OpenAlex", "The name you search"],
+                ["Your data: papers.csv, reviewers.csv, pairs.csv", "read and parsed in the browser", "No; titles, abstracts, bids and scores never leave"],
+                ["Your data: publication lookups", "sent from the browser straight to OpenAlex", "ORCID iDs and OpenAlex ids only"],
+                ["Your data: the built graph", "Relate in the tab, plus this browser's IndexedDB", "No; \"Remove my data\" deletes it"],
+                ["Your data: topic matching", "TF-IDF vectors computed in the browser", "No; the demo's neural embeddings are not used for your text"],
                 ["Budget counters", "Cloudflare Durable Object", "Keyed hash of the visitor IP and costs only"],
                 ["Source records", "OpenAlex (CC0)", "Public data"],
               ]}
@@ -287,6 +299,10 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
               <li>Same-institution conflicts come from publication affiliations, which can trail a move by a year.</li>
               <li>A ring alert asks for human review; it is never proof.</li>
               <li>The demo graph fits a browser tab comfortably; a very large committee would run from the .rl file on a laptop.</li>
+              <li>
+                Your data needs ORCID iDs or OpenAlex ids, not names, and is limited to 400 people without an OpenAlex key (1,500 with one), using each person's last 8 years and up
+                to 200 publications. Its built-in topic matching is word-based; a chair can upload their own scores instead.
+              </li>
             </ul>
           </section>
 

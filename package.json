@@ -12,7 +12,8 @@
     "typecheck": "tsc -p app/tsconfig.json --noEmit && tsc -p worker/tsconfig.json --noEmit",
     "deploy": "npm run build && wrangler deploy",
     "data": "python data/build_dataset.py && python data/make_store.py && python scripts/verify.py",
-    "verify": "python scripts/verify.py"
+    "verify": "python scripts/verify.py",
+    "sample-snapshot": "esbuild scripts/sample-snapshot.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/sample-snapshot.mjs --log-level=warning && node node_modules/.cache/sample-snapshot.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

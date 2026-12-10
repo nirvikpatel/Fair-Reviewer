@@ -56,11 +56,15 @@ function argId(v: unknown, what: string): string {
   if (!ID_RE.test(s)) throw new Error(`${what} must be an id returned by find_entity`);
   return s;
 }
-function subId(v: unknown): string {
-  const s = String(v ?? "").trim().toUpperCase();
-  const m = s.match(/^S-?(\d{1,3})$/);
+/** S-07, or the chair's own paper id from papers.csv (own committees). */
+function subId(v: unknown, ctx?: ToolContext): string {
+  const raw = String(v ?? "").trim();
+  const byRef = ctx?.base.submissions.find((s) => s.ref && s.ref.toLowerCase() === raw.toLowerCase());
+  if (byRef) return byRef.id;
+  const m = raw.toUpperCase().match(/^S-?(\d{1,3})$/);
   if (!m) throw new Error("submission_id must look like S-07");
-  return `S-${m[1].padStart(2, "0")}`;
+  const width = ctx?.base.submissions[0]?.id.length ? Math.max(2, ctx.base.submissions[0].id.length - 2) : 2;
+  return `S-${m[1].padStart(width, "0")}`;
 }
 
 function personLabel(ctx: ToolContext, id: string) {
@@ -75,8 +79,12 @@ async function findEntity(ctx: ToolContext, args: Record<string, unknown>): Prom
   const out: Record<string, unknown>[] = [];
   const sm = query.toUpperCase().match(/\bS-?(\d{1,3})\b/);
   if (sm && kind !== "person") {
-    const s = ctx.base.submissionById.get(`S-${sm[1].padStart(2, "0")}`);
-    if (s) out.push({ type: "submission", id: s.id, title: s.title, synthetic: s.synthetic || undefined });
+    const s = ctx.base.submissionById.get(subId(sm[0], ctx));
+    if (s) out.push({ type: "submission", id: s.id, ref: s.ref || undefined, title: s.title, synthetic: s.synthetic || undefined });
+  }
+  if (kind !== "person") {
+    const s = ctx.base.submissions.find((x) => x.ref && x.ref.toLowerCase() === query.toLowerCase());
+    if (s && !out.some((o) => o.id === s.id)) out.push({ type: "submission", id: s.id, ref: s.ref, title: s.title });
   }
   const words = query.replace(/[^\p{L}\p{N}\s'-]/gu, " ").trim();
   if (words && kind !== "submission") {
@@ -205,7 +213,7 @@ function ruleCheck(rule: Rule, r: string, s: string, policy: Policy, year: numbe
 
 async function checkConflict(ctx: ToolContext, args: Record<string, unknown>): Promise<ToolOutput> {
   const r = argId(args.reviewer_id, "reviewer_id");
-  const s = subId(args.submission_id);
+  const s = subId(args.submission_id, ctx);
   const sub = ctx.base.submissionById.get(s);
   if (!sub) throw new Error(`No submission ${s}`);
   let person: { name: string; reviewer: boolean } | undefined = ctx.base.people.get(r);
@@ -286,7 +294,7 @@ async function connectionPath(ctx: ToolContext, args: Record<string, unknown>): 
 }
 
 async function suggestReviewers(ctx: ToolContext, args: Record<string, unknown>): Promise<ToolOutput> {
-  const s = subId(args.submission_id);
+  const s = subId(args.submission_id, ctx);
   const k = Math.max(1, Math.min(6, Number(args.k) || 3));
   const sub = ctx.base.submissionById.get(s);
   if (!sub) throw new Error(`No submission ${s}`);
@@ -399,21 +407,27 @@ async function ringReport(ctx: ToolContext): Promise<ToolOutput> {
 }
 
 async function paperOverview(ctx: ToolContext, args: Record<string, unknown>): Promise<ToolOutput> {
-  const s = subId(args.submission_id);
+  const s = subId(args.submission_id, ctx);
   const sub = ctx.base.submissionById.get(s);
   if (!sub) throw new Error(`No submission ${s}`);
   const authors = sub.authors.map((a) => ({
     ...personLabel(ctx, a),
     evidence: ctx.evidence.add(`${ctx.base.people.get(a)?.name || a} is an author of ${s}`, [a, s], exists("MATCH (:Person {id: $a})-[x:SUBMITTED]->(:Submission {id: $s}) RETURN count(x) AS n", { a, s })),
   }));
+  const when = ctx.base.mode === "own" ? "in the current assignment" : "in round one";
   const reviews = ctx.base.baseline.filter((r) => r.submission === s).map((r) => {
     const c = ctx.analysis.conflicts.get(pairKey(r.reviewer, s));
+    const who = ctx.base.people.get(r.reviewer)?.name || r.reviewer;
     return {
       ...personLabel(ctx, r.reviewer),
-      score: r.score,
+      score: r.score ?? undefined,
       conflict: c ? c.rules.map((x) => RULES[x].label) : undefined,
-      evidence: ctx.evidence.add(`${ctx.base.people.get(r.reviewer)?.name || r.reviewer} reviewed ${s} in round one and scored it ${r.score}`, [r.reviewer, s],
-        exists("MATCH (:Person {id: $r})-[x:REVIEWED]->(:Submission {id: $s}) WHERE x.score = $score RETURN count(x) AS n", { r: r.reviewer, s, score: r.score })),
+      evidence:
+        r.score === null
+          ? ctx.evidence.add(`${who} is assigned to ${s} ${when}`, [r.reviewer, s],
+              exists("MATCH (:Person {id: $r})-[x:REVIEWED]->(:Submission {id: $s}) RETURN count(x) AS n", { r: r.reviewer, s }))
+          : ctx.evidence.add(`${who} reviewed ${s} ${when} and scored it ${r.score}`, [r.reviewer, s],
+              exists("MATCH (:Person {id: $r})-[x:REVIEWED]->(:Submission {id: $s}) WHERE x.score = $score RETURN count(x) AS n", { r: r.reviewer, s, score: r.score })),
     };
   });
   const conflicts = [...ctx.analysis.conflicts.values()].filter((c) => c.submission === s);
@@ -421,7 +435,7 @@ async function paperOverview(ctx: ToolContext, args: Record<string, unknown>): P
     result: {
       submission: { id: s, title: sub.title, synthetic: sub.synthetic || undefined, topics: sub.topics },
       authors,
-      roundOneReviews: reviews,
+      [ctx.base.mode === "own" ? "currentReviewers" : "roundOneReviews"]: reviews,
       conflictsWithReviewers: { total: conflicts.length, blocking: conflicts.filter((c) => isBlocked(c, ctx.policy)).length },
     },
     summary: `${authors.length} authors, ${reviews.length} reviews`,

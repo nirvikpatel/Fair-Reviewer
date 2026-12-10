@@ -6,6 +6,8 @@ import { href } from "../lib/router";
 import { Button, RuleBadge, Spinner } from "./ui";
 
 import { authorWorks, searchAuthors, type Candidate, type LiveWork } from "../lib/openalex";
+import { textVector, tokens } from "../lib/textvec";
+import type { GraphMeta } from "../graph/protocol";
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -14,8 +16,12 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-/** Fetch a real researcher from OpenAlex and write them into the graph as a reviewer. */
-async function addReviewer(c: Candidate, log: (s: string) => void): Promise<{ coauthors: number; works: number; embedded: boolean }> {
+/**
+ * Fetch a real researcher from OpenAlex and write them into the graph as a reviewer.
+ * The demo graph uses Workers AI embeddings; a committee built from your files uses
+ * the in-browser TF-IDF vectors, so the new reviewer is embedded the same way.
+ */
+async function addReviewer(c: Candidate, log: (s: string) => void, embedding: GraphMeta["embedding"]): Promise<{ coauthors: number; works: number; embedded: boolean }> {
   log("Fetching their 2019–2026 publications from OpenAlex");
   const works: LiveWork[] = await authorWorks(c.id);
 
@@ -81,8 +87,17 @@ async function addReviewer(c: Candidate, log: (s: string) => void): Promise<{ co
     { id: c.id, rows: [...topics].sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([id, v]) => ({ id, name: v.name, n: v.n })) },
   );
 
-  log("Embedding their publication titles for topic matching (Workers AI)");
   let embedded = false;
+  if (embedding.idf) {
+    log("Computing their topic profile in your browser");
+    const v = textVector(tokens(works.slice(0, 40).map((w) => w.title).join(". ")), embedding.idf, embedding.dim);
+    if (v) {
+      await graph.query(`MATCH (p:Person {id: $id}) SET p.expertise = vector($v, ${v.length}, FLOAT32)`, { id: c.id, v });
+      embedded = true;
+    }
+    return { coauthors: pairs.size, works: works.length, embedded };
+  }
+  log("Embedding their publication titles for topic matching (Workers AI)");
   try {
     const text = `Research by ${c.name}: ${works.slice(0, 20).map((w) => w.title).join("; ")}`.slice(0, 2000);
     const { vectors } = await api<{ vectors: number[][] }>("/api/embed", {
@@ -101,7 +116,7 @@ async function addReviewer(c: Candidate, log: (s: string) => void): Promise<{ co
 }
 
 export function LiveReviewer({ onClose }: { onClose: () => void }) {
-  const { refresh, analysis, base } = useData();
+  const { refresh, analysis, base, info } = useData();
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Candidate[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -132,7 +147,7 @@ export function LiveReviewer({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setSteps([]);
     try {
-      const out = await addReviewer(c, (s) => setSteps((x) => [...x, s]));
+      const out = await addReviewer(c, (s) => setSteps((x) => [...x, s]), info?.meta.embedding || { model: "", dim: 384 });
       setSteps((x) => [...x, "Re-running every conflict rule and the assignment"]);
       await refresh();
       setDone({ c, ...out });

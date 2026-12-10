@@ -1,3 +1,25 @@
+/** Which graph a request is for: the demo conference or the visitor's own committee. */
+export type DbName = "demo" | "own";
+
+export interface OwnSummary {
+  builtAt: string;
+  papers: number;
+  reviewers: number;
+  people: number;
+  /** Ids from the visitor's files that OpenAlex did not know. */
+  unresolved: { id: string; role: "reviewer" | "author" }[];
+  openalexCalls: number;
+  hasPairs: boolean;
+  hasBids: boolean;
+  hasScores: boolean;
+  hasAssignment: boolean;
+  hasDeclared: boolean;
+  hasAffinity: boolean;
+  scoreMax: number;
+  /** Set when the sample was loaded from a copy built earlier, instead of live from OpenAlex. */
+  note?: string;
+}
+
 export interface GraphMeta {
   conference: { id: string; name: string; year: number; fictional: boolean };
   generatedAt: string;
@@ -6,10 +28,14 @@ export interface GraphMeta {
   worksWindow: [number, number];
   maxAuthorsPerWork: number;
   seed: number;
-  embedding: { model: string; dim: number };
+  /** idf is set for graphs built in the browser, so live additions use the same weights. */
+  embedding: { model: string; dim: number; idf?: Record<string, number> };
   reviewersPerPaper: number;
   reviewerLoad: number;
   synthetic: string[];
+  /** Missing in the demo file, which predates own committees. */
+  mode?: DbName;
+  own?: OwnSummary;
 }
 
 export interface GraphFile {
@@ -36,9 +62,11 @@ export interface QueryResult<T = Record<string, unknown>> {
 }
 
 export type DbRequest =
-  | { id: number; op: "load"; url: string }
-  | { id: number; op: "query"; cypher: string; params?: unknown }
-  | { id: number; op: "batch"; statements: { cypher: string; params?: unknown }[] };
+  | { id: number; op: "load"; db: DbName; url: string }
+  | { id: number; op: "loadData"; db: DbName; graph: GraphFile }
+  | { id: number; op: "query"; db: DbName; cypher: string; params?: unknown }
+  | { id: number; op: "batch"; db: DbName; statements: { cypher: string; params?: unknown }[] }
+  | { id: number; op: "drop"; db: DbName };
 
 export type DbResponse =
   | { type: "progress"; id: number; step: string; pct: number }

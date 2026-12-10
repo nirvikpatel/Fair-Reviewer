@@ -1,15 +1,23 @@
 /** Promise wrapper around the Relate worker. */
-import type { DbRequest, DbResponse, LoadInfo, QueryResult } from "./protocol";
+import type { DbName, DbRequest, DbResponse, GraphFile, LoadInfo, QueryResult } from "./protocol";
 
 type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; onProgress?: (step: string, pct: number) => void };
 
-class GraphClient {
+/** The query surface the analysis code needs, bound to one graph. */
+export interface GraphLike {
+  query<T = Record<string, unknown>>(cypher: string, params?: unknown): Promise<QueryResult<T>>;
+  rows<T = Record<string, unknown>>(cypher: string, params?: unknown): Promise<T[]>;
+}
+
+class GraphClient implements GraphLike {
   private worker: Worker;
   private nextId = 1;
   private pending = new Map<number, Pending>();
+  /** The graph the dashboard is showing. Page-level queries go here. */
+  target: DbName = "demo";
   /** Every query the app runs, newest first, for the "Cypher behind this page" view. */
-  readonly log: { cypher: string; params?: unknown; ms: number; rows: number; at: number }[] = [];
+  readonly log: { cypher: string; params?: unknown; ms: number; rows: number; at: number; db: DbName }[] = [];
 
   constructor() {
     this.worker = new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module", name: "relate" });
@@ -39,20 +47,40 @@ class GraphClient {
     });
   }
 
-  load(url: string, onProgress: (step: string, pct: number) => void): Promise<LoadInfo> {
-    return this.send<LoadInfo>({ op: "load", url }, onProgress);
+  load(db: DbName, url: string, onProgress: (step: string, pct: number) => void): Promise<LoadInfo> {
+    return this.send<LoadInfo>({ op: "load", db, url }, onProgress);
   }
 
-  async query<T = Record<string, unknown>>(cypher: string, params?: unknown): Promise<QueryResult<T>> {
+  loadData(db: DbName, graph: GraphFile, onProgress: (step: string, pct: number) => void): Promise<LoadInfo> {
+    return this.send<LoadInfo>({ op: "loadData", db, graph }, onProgress);
+  }
+
+  drop(db: DbName): Promise<void> {
+    return this.send<void>({ op: "drop", db });
+  }
+
+  async queryOn<T = Record<string, unknown>>(db: DbName, cypher: string, params?: unknown): Promise<QueryResult<T>> {
     const t0 = performance.now();
-    const res = await this.send<QueryResult<T>>({ op: "query", cypher, params });
-    this.log.unshift({ cypher, params, ms: Math.round(performance.now() - t0), rows: res.rows.length, at: Date.now() });
+    const res = await this.send<QueryResult<T>>({ op: "query", db, cypher, params });
+    this.log.unshift({ cypher, params, ms: Math.round(performance.now() - t0), rows: res.rows.length, at: Date.now(), db });
     if (this.log.length > 200) this.log.length = 200;
     return res;
   }
 
+  query<T = Record<string, unknown>>(cypher: string, params?: unknown): Promise<QueryResult<T>> {
+    return this.queryOn<T>(this.target, cypher, params);
+  }
+
   async rows<T = Record<string, unknown>>(cypher: string, params?: unknown): Promise<T[]> {
     return (await this.query<T>(cypher, params)).rows;
+  }
+
+  /** A client bound to one graph, whatever the dashboard is showing meanwhile. */
+  on(db: DbName): GraphLike {
+    return {
+      query: <T,>(cypher: string, params?: unknown) => this.queryOn<T>(db, cypher, params),
+      rows: async <T,>(cypher: string, params?: unknown) => (await this.queryOn<T>(db, cypher, params)).rows,
+    };
   }
 }
 
