@@ -16,7 +16,7 @@ function Fallback() {
 }
 
 const TITLES: Record<string, string> = {
-  landing: "Fair Reviewer: fair peer review, with proof",
+  landing: "Fair Reviewer: conflict checks for academic peer review",
   judges: "For judges · Fair Reviewer",
   app: "Dashboard · Fair Reviewer",
 };

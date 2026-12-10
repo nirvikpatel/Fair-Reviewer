@@ -6,6 +6,7 @@ import { RingLoop } from "../components/landing/RingLoop";
 import { CountUp, Reveal } from "../components/motion";
 import { Code } from "../components/Code";
 import { LinkButton } from "../components/ui";
+import { CompareTable, DemoExamples } from "../components/WhyGraph";
 import { useData } from "../state/data";
 import { FACTS, LINKS } from "../content/facts";
 
@@ -46,9 +47,12 @@ export default function Landing() {
         <div className="container-page relative grid items-center gap-12 py-16 md:py-24 lg:grid-cols-[1.05fr_1fr] [&>*]:min-w-0">
           <div>
             <Reveal>
-              <a href={LINKS.relate} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground hover:text-foreground">
-                <span className="h-1.5 w-1.5 rounded-full bg-clean" /> Built on Relate by Neo4j · runs in your browser
-              </a>
+              <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-clean" />
+                <span className="font-medium text-foreground">For academic peer review</span>
+                <span aria-hidden="true">·</span>
+                <a href={LINKS.relate} target="_blank" rel="noreferrer" className="hover:text-foreground">Built on Relate by Neo4j</a>
+              </div>
             </Reveal>
             <Reveal delay={0.05}>
               <h1 className="mt-6 text-5xl font-semibold leading-[1.05] tracking-tighter md:text-6xl">
@@ -59,8 +63,9 @@ export default function Landing() {
             </Reveal>
             <Reveal delay={0.1}>
               <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-                Fair Reviewer checks every reviewer against every paper by following who actually wrote with whom. It finds the conflicts nobody declared
-                and the collusion rings that hide in loops, and it shows the path behind every flag.
+                For program chairs, journal editors and grant panels who assign researchers to review research. Fair Reviewer checks every reviewer against every
+                paper by following who actually published with whom, finds the conflicts nobody declared and the collusion rings that hide in loops, and shows the
+                path behind every flag.
               </p>
             </Reveal>
             <Reveal delay={0.15}>
@@ -73,7 +78,7 @@ export default function Landing() {
                 </LinkButton>
               </div>
               <p className="mt-4 text-sm text-muted-foreground">
-                No sign-up. Judging the hackathon?{" "}
+                No sign-up. Uses researchers' public publication records from OpenAlex. Judging the hackathon?{" "}
                 <a href="/judges" className="font-medium text-foreground underline-offset-4 hover:underline">Read the brief</a>.
               </p>
             </Reveal>
@@ -123,6 +128,29 @@ export default function Landing() {
         </p>
       </Section>
 
+      {/* Why a graph */}
+      <Section id="why" eyebrow="Why a graph" title="Why not the usual check, or just ask an AI?" className="border-t">
+        <Reveal>
+          <p className="-mt-6 mb-8 max-w-2xl text-[17px] leading-relaxed text-muted-foreground">
+            The usual check only sees what reviewers declared. A chatbot has never seen the committee and cannot show its work. The answer needs every reviewer's publication
+            history and the chains between people, complete and checkable: a graph query.
+          </p>
+          <CompareTable />
+        </Reveal>
+        <Reveal className="mt-6">
+          <DemoExamples
+            roundOneConflicted={FACTS.roundOneConflicted}
+            roundOneSlots={FACTS.roundOneSlots}
+            hiddenSlots={FACTS.roundOneHidden}
+            pairs={FACTS.pairs}
+            publications={FACTS.publications}
+            ringAvg={FACTS.ringAvg}
+            othersAvg={FACTS.othersAvg}
+          />
+          <p className="mt-4 text-sm text-muted-foreground">Examples from the demo conference. Rowan Vale, Imara Castell, Harlan Moss and Wren Adair are fictional.</p>
+        </Reveal>
+      </Section>
+
       {/* How it works */}
       <Section id="how" eyebrow="How it works" title="Three steps, all inside your browser." className="border-t bg-subtle">
         <div className="grid gap-6 md:grid-cols-3">
@@ -151,7 +179,7 @@ export default function Landing() {
               icon: <FlaskConical size={18} />,
               tag: "Demo",
               title: "GraphLearn 2027",
-              text: "A made-up conference built on real research records, so you can see every feature without uploading anything.",
+              text: "A made-up academic conference built on real research records, so you can see every feature without uploading anything.",
               points: [
                 `${FACTS.publications.toLocaleString("en-US")} real publications by ${FACTS.researchers.toLocaleString("en-US")} researchers, from OpenAlex`,
                 "Simulated bids, scores and declared conflicts",
@@ -163,11 +191,11 @@ export default function Landing() {
             },
             {
               icon: <Upload size={18} />,
-              tag: "Your data",
-              title: "Your real committee",
-              text: "Add your papers and reviewers as two spreadsheets. Fair Reviewer finds everyone's publications and runs the same checks.",
+              tag: "Your committee",
+              title: "Your conference, journal or grant panel",
+              text: "Add your papers and reviewers as two spreadsheets. Fair Reviewer looks up each researcher's publications on OpenAlex and runs the same checks.",
               points: [
-                "People identified by ORCID iD or OpenAlex id",
+                "Researchers identified by ORCID iD or OpenAlex id",
                 "Files read in your browser, never uploaded",
                 "Export conflicts and the assignment as CSV",
               ],
@@ -198,12 +226,21 @@ export default function Landing() {
             </Reveal>
           ))}
         </div>
-        <Reveal className="mt-10">
-          <div className="text-sm font-medium">Built for anyone who assigns reviewers</div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {["Conference program chairs", "Area chairs", "Journal editors", "Grant panels", "Thesis and award committees"].map((x) => (
-              <span key={x} className="rounded-full border px-3 py-1 text-sm text-muted-foreground">{x}</span>
-            ))}
+        <Reveal className="mt-10 grid gap-6 md:grid-cols-2">
+          <div>
+            <div className="text-sm font-medium">Built for academic peer review</div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {["Conference program chairs", "Area chairs", "Journal editors", "Grant panels", "Thesis and award committees"].map((x) => (
+                <span key={x} className="rounded-full border px-3 py-1 text-sm text-muted-foreground">{x}</span>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="text-sm font-medium">Not built for</div>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              Panels whose members do not publish research, such as hiring panels, pitch competitions or tender reviews. Fair Reviewer finds conflicts from who published with
+              whom, so it needs reviewers and authors with a research record.
+            </p>
           </div>
         </Reveal>
       </Section>
@@ -290,7 +327,7 @@ export default function Landing() {
           <Reveal>
             <h2 className="mx-auto max-w-2xl text-3xl font-semibold tracking-tight md:text-4xl">See it on a real research community.</h2>
             <p className="mx-auto mt-4 max-w-xl text-[17px] text-muted-foreground">
-              Start with the demo, {FACTS.publications.toLocaleString("en-US")} real publications checked in your browser. Then try it on your own committee.
+              Start with the demo, {FACTS.publications.toLocaleString("en-US")} real publications checked in your browser. Then try it on your own conference, journal or grant committee.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <LinkButton href="/app" variant="primary" size="lg">Explore the demo <ArrowRight size={16} /></LinkButton>

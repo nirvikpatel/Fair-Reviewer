@@ -5,11 +5,13 @@ import { ArchitectureDiagram, Flow, ModelDiagram } from "../components/diagrams"
 import { Code } from "../components/Code";
 import { LinkButton } from "../components/ui";
 import { Reveal } from "../components/motion";
+import { CompareTable, DemoExamples } from "../components/WhyGraph";
 import { FACTS, LINKS } from "../content/facts";
 
 const TOC = [
   ["pitch", "Pitch"],
   ["problem", "Problem"],
+  ["why", "Why a graph, not AI alone"],
   ["use-case", "Who it's for"],
   ["tour", "Product tour"],
   ["relate", "How it uses Relate"],
@@ -77,17 +79,18 @@ export default function Judges() {
               Everything you need to evaluate Fair Reviewer in five minutes: what it does, who it helps, how it uses Relate, where the data lives and how it is secured.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <LinkButton href="/app" variant="primary">Open the dashboard <ArrowRight size={15} /></LinkButton>
+              <LinkButton href="/app" variant="primary">Open the demo dashboard <ArrowRight size={15} /></LinkButton>
               <LinkButton href={LINKS.repo}>Source and README <ExternalLink size={14} /></LinkButton>
             </div>
           </Reveal>
 
           <section>
-            <H2 id="pitch" kicker="Pitch">Fair peer review, with proof</H2>
+            <H2 id="pitch" kicker="Pitch">Fair academic peer review, with proof</H2>
             <P>
-              Fair Reviewer gives program chairs a graph of who actually wrote with whom, built from real publication records, and checks every reviewer against
-              every paper by following those connections. It finds conflicts nobody declared, ties that run through shared co-authors, and collusion rings that only
-              show up as a loop. Every flag opens the path that proves it.
+              Fair Reviewer is for <span className="font-medium text-foreground">academic peer review</span>: the program chairs, journal editors and grant panels who assign
+              researchers to review research. It builds a graph of who actually published with whom from real publication records, and checks every reviewer against every
+              paper by following those connections. It finds conflicts nobody declared, ties that run through shared co-authors, and collusion rings that only show up as a
+              loop. Every flag opens the path that proves it.
             </P>
             <div className="mt-6 grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
               {[
@@ -121,11 +124,50 @@ export default function Judges() {
           </section>
 
           <section>
+            <H2 id="why" kicker="Why a graph, not AI alone">The usual check, a chatbot and Fair Reviewer, side by side</H2>
+            <P>
+              The usual check only sees what reviewers declared. A general chatbot has never seen the committee, and pasting the data in sends confidential reviews to a third
+              party without making the answer complete or checkable. In Fair Reviewer the graph decides and the AI only explains: it can call graph tools and nothing else,
+              and every fact it cites is re-checked with Cypher.
+            </P>
+            <div className="mt-6">
+              <CompareTable />
+            </div>
+            <div className="mt-6">
+              <DemoExamples
+                roundOneConflicted={FACTS.roundOneConflicted}
+                roundOneSlots={FACTS.roundOneSlots}
+                hiddenSlots={FACTS.roundOneHidden}
+                pairs={FACTS.pairs}
+                publications={FACTS.publications}
+                ringAvg={FACTS.ringAvg}
+                othersAvg={FACTS.othersAvg}
+                stacked
+              />
+            </div>
+            <P>
+              Try both examples in the dashboard: its home page is Ask the graph, with these comparisons beside the question box. Rowan Vale, Imara Castell, Harlan Moss and Wren
+              Adair are fictional.
+            </P>
+          </section>
+
+          <section>
             <H2 id="use-case" kicker="Who it's for">A program chair, two weeks before reviews go out</H2>
             <P>
-              Users: conference program chairs and area chairs, journal editors, grant-panel organisers, thesis and award committees. The same pattern fits any panel that scores
-              people's work; each new setting needs only its data and its conflict rules. The journey the dashboard supports:
+              Users: conference program chairs and area chairs, journal editors, grant-panel organisers, thesis and award committees. That is, academic peer review, where
+              reviewers and authors are researchers with public publication records.
             </P>
+            <Table
+              head={["Setting", "Fits?", "Why"]}
+              rows={[
+                ["Conference reviewing", "Yes", "The demo case: papers, reviewers, bids and scores."],
+                ["Journal reviewing", "Yes", "An editor picks reviewers for a manuscript; same checks, fewer papers."],
+                ["Grant panels", "Yes", "Applicants and reviewers are researchers; proposals take the place of papers."],
+                ["Thesis examiners, research awards", "Yes", "Is the examiner a recent collaborator of the candidate?"],
+                ["Hiring, pitch competitions, tenders", "No", "Their members rarely publish, so OpenAlex has no links between them. The rules and screens would carry over; the link data would not."],
+              ]}
+            />
+            <P>The journey the dashboard supports:</P>
             <div className="mt-6">
               <Flow
                 steps={[
@@ -140,19 +182,21 @@ export default function Judges() {
           </section>
 
           <section>
-            <H2 id="tour" kicker="Product tour">Two modes, six places to click</H2>
+            <H2 id="tour" kicker="Product tour">Two modes, seven places to click</H2>
             <P>
-              The dashboard has a <span className="font-medium text-foreground">Demo / Your data</span> switch at the top. The demo (the default) is GraphLearn 2027, built on real
-              OpenAlex records with a simulated conference. Your data runs the same screens on a real committee from two CSV files; a one-click sample shows it working.
+              The dashboard has a <span className="font-medium text-foreground">Demo / Your committee</span> switch at the top. The demo (the default) is GraphLearn 2027, an academic
+              conference built on real OpenAlex records with simulated reviewing. Your committee runs the same screens on a real conference, journal or grant committee from two CSV
+              files; a one-click sample shows it working.
             </P>
             <ul className="mt-6 divide-y rounded-lg border">
               {[
+                ["/app", "Ask the graph (the dashboard home)", "Ask in plain English. The assistant can only use graph tools, and every citation is re-checked: green means the graph confirms it. Beside it: why not the usual check, why not a chatbot."],
                 ["/app/ring", "Ring alert", "Four reviewers who never wrote together scored each other's papers 9.4 while others gave 4.0. One quantified path pattern finds the loop."],
                 ["/app/conflicts", "Conflicts", "All 2,736 reviewer-paper pairs. Open any row for the path, the OpenAlex publications and the Cypher. Change the policy and every rule re-runs."],
                 ["/app/assign/S-05", "Assignment", "Topic matching alone vs. the graph-aware pick, with the strong matches kept off and why. Add a real researcher live from OpenAlex."],
-                ["/app/ask", "Ask the graph", "An assistant that can only use graph tools. Every citation is re-checked: green means the graph confirms it."],
+                ["/app/overview", "Overview", "The alerts, headline counts and round one vs. Fair Reviewer on one page."],
                 ["/app/query", "Cypher console", "Run any of the app's queries, as a table or a graph."],
-                ["/app/setup", "Your data", "Upload papers.csv and reviewers.csv (ORCID iDs or OpenAlex ids), or click Try the sample files: 8 real papers and 24 real reviewers in recommender systems, built into a graph in a few seconds."],
+                ["/app/setup", "Your committee", "Upload papers.csv and reviewers.csv (ORCID iDs or OpenAlex ids), or click Try the sample files: 8 real recommender-systems papers and 24 real reviewers, built into a graph in a few seconds."],
               ].map(([to, title, text]) => (
                 <li key={to}>
                   <a href={to} className="group flex items-start justify-between gap-4 px-4 py-4 hover:bg-subtle">
@@ -219,10 +263,10 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
                 ["Audit log (decisions, AI runs)", "the same graph, plus localStorage", "No"],
                 ["Your AI question and compact tool results", "sent to the Worker, then Workers AI", "Yes, only these; not logged or stored by the app"],
                 ["Live researcher lookup", "sent from the browser straight to OpenAlex", "The name you search"],
-                ["Your data: papers.csv, reviewers.csv, pairs.csv", "read and parsed in the browser", "No; titles, abstracts, bids and scores never leave"],
-                ["Your data: publication lookups", "sent from the browser straight to OpenAlex", "ORCID iDs and OpenAlex ids only"],
-                ["Your data: the built graph", "Relate in the tab, plus this browser's IndexedDB", "No; \"Remove my data\" deletes it"],
-                ["Your data: topic matching", "TF-IDF vectors computed in the browser", "No; the demo's neural embeddings are not used for your text"],
+                ["Your committee: papers.csv, reviewers.csv, pairs.csv", "read and parsed in the browser", "No; titles, abstracts, bids and scores never leave"],
+                ["Your committee: publication lookups", "sent from the browser straight to OpenAlex", "ORCID iDs and OpenAlex ids only"],
+                ["Your committee: the built graph", "Relate in the tab, plus this browser's IndexedDB", "No; \"Remove my data\" deletes it"],
+                ["Your committee: topic matching", "TF-IDF vectors computed in the browser", "No; the demo's neural embeddings are not used for your text"],
                 ["Budget counters", "Cloudflare Durable Object", "Keyed hash of the visitor IP and costs only"],
                 ["Source records", "OpenAlex (CC0)", "Public data"],
               ]}
@@ -300,7 +344,7 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
               <li>A ring alert asks for human review; it is never proof.</li>
               <li>The demo graph fits a browser tab comfortably; a very large committee would run from the .rl file on a laptop.</li>
               <li>
-                Your data needs ORCID iDs or OpenAlex ids, not names, and is limited to 400 people without an OpenAlex key (1,500 with one), using each person's last 8 years and up
+                Your committee needs ORCID iDs or OpenAlex ids, not names, and is limited to 400 people without an OpenAlex key (1,500 with one), using each person's last 8 years and up
                 to 200 publications. Its built-in topic matching is word-based; a chair can upload their own scores instead.
               </li>
             </ul>
@@ -310,7 +354,7 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
             <h2 className="text-lg font-semibold">Ready to try it?</h2>
             <p className="mt-1 text-sm text-muted-foreground">The dashboard loads the whole graph into your browser in about two seconds.</p>
             <div className="mt-4 flex flex-wrap gap-3">
-              <LinkButton href="/app" variant="primary">Open the dashboard <ArrowRight size={15} /></LinkButton>
+              <LinkButton href="/app" variant="primary">Open the demo dashboard <ArrowRight size={15} /></LinkButton>
               <LinkButton href="/app/ring">Start with the ring alert</LinkButton>
             </div>
           </section>

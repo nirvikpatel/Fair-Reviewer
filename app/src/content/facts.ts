@@ -17,6 +17,7 @@ export const FACTS = {
   roundOneSlots: 108,
   roundOneConflicted: 27,
   roundOneRing: 8,
+  roundOneHidden: 6,
   roundOneAffinity: 0.88,
   fairAffinity: 0.876,
   ringMembers: 4,

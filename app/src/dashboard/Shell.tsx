@@ -21,11 +21,11 @@ const Audit = lazy(() => import("./Audit"));
 const Setup = lazy(() => import("./Setup"));
 
 const MAIN: { page: string; label: string; icon: ReactNode }[] = [
+  { page: "home", label: "Ask the graph", icon: <MessageSquare size={16} /> },
   { page: "overview", label: "Overview", icon: <LayoutGrid size={16} /> },
   { page: "conflicts", label: "Conflicts", icon: <ShieldAlert size={16} /> },
   { page: "assign", label: "Assignment", icon: <ListChecks size={16} /> },
   { page: "ring", label: "Ring alert", icon: <Orbit size={16} /> },
-  { page: "ask", label: "Ask the graph", icon: <MessageSquare size={16} /> },
 ];
 const TOOLS: { page: string; label: string; icon: ReactNode }[] = [
   { page: "query", label: "Cypher console", icon: <Terminal size={16} /> },
@@ -69,8 +69,8 @@ function NavLink({ page, label, icon, active, badge, disabled, onClick }: {
 /** The one place to choose between the demo and your own data. */
 function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
   const opts: { value: Mode; label: string; icon: ReactNode; title: string }[] = [
-    { value: "demo", label: "Demo", icon: <FlaskConical size={14} />, title: "GraphLearn 2027: real publication records, simulated conference" },
-    { value: "own", label: "Your data", icon: <Database size={14} />, title: "Check your own papers and reviewers" },
+    { value: "demo", label: "Demo", icon: <FlaskConical size={14} />, title: "GraphLearn 2027: a demo academic conference on real publication records" },
+    { value: "own", label: "Your committee", icon: <Database size={14} />, title: "Check your own conference, journal or grant committee" },
   ];
   return (
     <div className="inline-flex shrink-0 rounded-lg bg-muted p-1" role="radiogroup" aria-label="Data">
@@ -102,8 +102,8 @@ function Page({ page, arg, query, onGuide, sample }: { page: string; arg: string
       return <Assign arg={arg} />;
     case "ring":
       return <RingPage />;
-    case "ask":
-      return <Ask query={query} />;
+    case "overview":
+      return <Overview />;
     case "query":
       return <Query />;
     case "audit":
@@ -111,7 +111,7 @@ function Page({ page, arg, query, onGuide, sample }: { page: string; arg: string
     case "setup":
       return <Setup onGuide={onGuide} sample={sample} />;
     default:
-      return <Overview />;
+      return <Ask query={query} />;
   }
 }
 
@@ -129,7 +129,7 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
   useEffect(() => {
     if (mode === "demo") start();
   }, [mode, start]);
-  // With no committee built yet, every page of "Your data" is the setup page.
+  // With no committee built yet, every page of "Your committee" is the setup page.
   useEffect(() => {
     if (mode === "own" && (slots.own.status === "empty" || slots.own.status === "error") && page !== "setup") navigate("/app/setup", { replace: true });
   }, [mode, slots.own.status, page]);
@@ -180,7 +180,7 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center px-4">
-        <Logo href="/" />
+        <Logo href="/" tagline="stacked" />
       </div>
       <nav className="flex flex-col gap-0.5 px-3 pt-2" aria-label="Dashboard">
         {MAIN.map((n) => (
@@ -194,7 +194,7 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
           />
         ))}
         <div className="mb-1 mt-5 px-2.5 text-xs font-medium text-muted-foreground">Tools</div>
-        {mode === "own" && <NavLink page="setup" label="Your data" icon={<Database size={16} />} active={page === "setup"} onClick={() => setOpen(false)} />}
+        {mode === "own" && <NavLink page="setup" label="Your files" icon={<Database size={16} />} active={page === "setup"} onClick={() => setOpen(false)} />}
         {TOOLS.map((n) => (
           <NavLink key={n.page} {...n} active={page === n.page} disabled={!ready} onClick={() => setOpen(false)} />
         ))}
@@ -242,15 +242,15 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
             {mode === "demo" ? (
               <>
                 <span className="font-medium">{slots.demo.info?.meta.conference.name}</span>
-                <span className="text-muted-foreground"> · real publication records, simulated conference</span>
+                <span className="text-muted-foreground"> · demo academic conference on real publication records</span>
               </>
             ) : slots.own.status === "ready" ? (
               <>
                 <span className="font-medium">{ownName}</span>
-                <span className="text-muted-foreground"> · your files + OpenAlex</span>
+                <span className="text-muted-foreground"> · your committee, with publications from OpenAlex</span>
               </>
             ) : (
-              <span className="text-muted-foreground">Check your own papers and reviewers</span>
+              <span className="text-muted-foreground">Check your own conference, journal or grant committee</span>
             )}
           </div>
           <div className="ml-auto flex items-center gap-2 text-sm">

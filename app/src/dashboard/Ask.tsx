@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, CircleCheck, CircleX, RotateCcw } from "lucide-react";
+import { ArrowRight, ArrowUp, CircleCheck, CircleX, MessageSquare, RotateCcw } from "lucide-react";
 import { useReady, type Analysis } from "../state/data";
-import type { BaseData } from "../graph/analysis";
+import { fetchPeople, type BaseData } from "../graph/analysis";
+import { USUAL_CHECK } from "../components/WhyGraph";
+import { attentionItems, type AttentionItem } from "./attention";
 import { Badge, Button, PageHeader, Spinner, cx } from "../components/ui";
 import { ask, AgentError, BARE_RE, CITATION_RE, expandCitation, type AgentAnswer, type ChatMessage, type Step } from "../agent/run";
 import { EvidenceRegistry, TOOL_LABELS } from "../agent/tools";
@@ -160,9 +162,127 @@ function AssistantTurn({ t, running }: { t: Turn; running: boolean }) {
   );
 }
 
+interface Example {
+  usual: ReactNode;
+  usualQuestion: string;
+  aiQuestion: string;
+}
+
+/** Concrete examples from this graph, for the "why not the usual check / why not AI" panel. */
+function useExamples(base: BaseData, analysis: Analysis, suggestions: string[]): Example | null {
+  const [ex, setEx] = useState<Example | null>(null);
+  useEffect(() => {
+    let live = true;
+    const name = (id: string) => base.people.get(id)?.name || id;
+    const aiQuestion = base.mode === "demo" ? DEMO_SUGGESTIONS[1] : suggestions.find((s) => s.startsWith("Who should review")) || suggestions[0] || "";
+    const ring = analysis.rings[0];
+    const tie = ring?.hiddenTies.find((t) => !t.directCoauthors && t.sharedCoauthors.length >= 2);
+    if (tie) {
+      const [a, b] = [name(tie.memberA), name(tie.memberB)];
+      setEx({
+        usual: (
+          <>
+            <b className="font-medium text-foreground">{a}</b> and <b className="font-medium text-foreground">{b}</b> never wrote together and declared nothing: the check passes
+            them. Yet both wrote with {tie.sharedCoauthors.slice(0, 2).join(" and ")}, and they scored each other's papers 9 or 10.
+          </>
+        ),
+        usualQuestion: `How is ${a} connected to ${b}?`,
+        aiQuestion,
+      });
+      return;
+    }
+    const c = [...analysis.conflicts.values()].find((x) => x.rules.length === 1 && x.rules[0] === "SHARED_COAUTHORS");
+    const hit = c?.hits.find((h) => h.rule === "SHARED_COAUTHORS");
+    if (!c || !hit) {
+      setEx(aiQuestion ? { usual: USUAL_CHECK, usualQuestion: suggestions[0] || aiQuestion, aiQuestion } : null);
+      return;
+    }
+    fetchPeople(hit.via.slice(0, 2)).then((via) => {
+      if (!live) return;
+      const r = name(c.reviewer);
+      setEx({
+        usual: (
+          <>
+            <b className="font-medium text-foreground">{r}</b> has no recent paper with {name(hit.author)} ({c.submission}): the check passes them. Yet both wrote with{" "}
+            {via.map((p) => p.name).join(" and ") || "the same people"}.
+          </>
+        ),
+        usualQuestion: `How is ${r} connected to the authors of ${c.submission}?`,
+        aiQuestion,
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [base, analysis, suggestions]);
+  return ex;
+}
+
+function WhyPanel({ base, analysis, suggestions, onAsk, disabled }: {
+  base: BaseData; analysis: Analysis; suggestions: string[]; onAsk: (q: string) => void; disabled: boolean;
+}) {
+  const ex = useExamples(base, analysis, suggestions);
+  const pairs = (base.reviewers.length * base.submissions.length).toLocaleString();
+  return (
+    <div className="space-y-4 lg:sticky lg:top-20">
+      <div className="rounded-xl border bg-background p-5">
+        <h2 className="text-[15px] font-semibold tracking-tight">Why not the usual conflict check?</h2>
+        <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">It only sees declared conflicts and email domains, one step from the author.</p>
+        {ex && (
+          <>
+            <p className="mt-3 rounded-lg bg-subtle px-3.5 py-3 text-[13.5px] leading-relaxed text-muted-foreground">
+              <span className="mr-1 font-mono text-[11px] uppercase tracking-wider">Example</span> {ex.usual}
+            </p>
+            <button className="mt-2.5 inline-flex items-start gap-1.5 text-left text-[13px] font-medium underline-offset-4 hover:underline disabled:opacity-50" onClick={() => onAsk(ex.usualQuestion)} disabled={disabled}>
+              <MessageSquare size={14} className="mt-0.5 shrink-0" /> {ex.usualQuestion}
+            </button>
+          </>
+        )}
+      </div>
+      <div className="rounded-xl border bg-background p-5">
+        <h2 className="text-[15px] font-semibold tracking-tight">Why not just ask an AI chatbot?</h2>
+        <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+          It has never seen this committee's {pairs} reviewer–paper pairs, bids or {base.counts.works.toLocaleString()} publications, and it cannot show it checked them all.
+        </p>
+        <p className="mt-3 rounded-lg bg-subtle px-3.5 py-3 text-[13.5px] leading-relaxed text-muted-foreground">
+          <span className="mr-1 font-mono text-[11px] uppercase tracking-wider">Here</span> the graph checks and the AI only explains. Every fact it cites is re-checked with
+          Cypher: <span className="rounded bg-clean-soft px-1 font-mono text-[11px] font-medium text-clean">E1</span> is green when the graph confirms it.
+        </p>
+        {ex?.aiQuestion && (
+          <button className="mt-2.5 inline-flex items-start gap-1.5 text-left text-[13px] font-medium underline-offset-4 hover:underline disabled:opacity-50" onClick={() => onAsk(ex.aiQuestion)} disabled={disabled}>
+            <MessageSquare size={14} className="mt-0.5 shrink-0" /> {ex.aiQuestion}
+          </button>
+        )}
+      </div>
+      <a href="/judges#why" className="flex items-center gap-1 px-1 text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+        Usual check vs. AI chatbot vs. Fair Reviewer, side by side <ArrowRight size={13} />
+      </a>
+    </div>
+  );
+}
+
+function AttentionStrip({ items }: { items: AttentionItem[] }) {
+  return (
+    <div>
+      <div className="mb-2 text-sm font-medium">Needs your attention</div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {items.slice(0, 3).map((it) => (
+          <a key={it.key} href={it.to} className="group flex items-start gap-3 rounded-xl border bg-background p-4 transition-colors hover:bg-subtle">
+            <span className={cx("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", it.tone)}>{it.icon}</span>
+            <span className="min-w-0 flex-1 text-[13.5px] font-medium leading-snug">{it.title}</span>
+            <ArrowRight size={15} className="mt-0.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The dashboard's home: ask in plain English, with the reasons a graph is needed beside it. */
 export default function Ask({ query }: { query: URLSearchParams }) {
-  const { base, analysis, policy } = useReady();
+  const { base, analysis, policy, info } = useReady();
   const suggestions = useMemo(() => (base.mode === "own" ? ownSuggestions(base, analysis) : DEMO_SUGGESTIONS), [base, analysis]);
+  const attention = useMemo(() => attentionItems(base, analysis, policy, info), [base, analysis, policy, info]);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -172,7 +292,7 @@ export default function Ask({ query }: { query: URLSearchParams }) {
   const asked = useRef(false);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    if (turns.length) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns]);
 
   const submit = async (q: string) => {
@@ -205,57 +325,75 @@ export default function Ask({ query }: { query: URLSearchParams }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return (
-    <div className="mx-auto max-w-3xl">
-      <PageHeader
-        title="Ask the graph"
-        description="Ask about a reviewer, a paper, a conflict or the ring. The assistant can only learn facts by walking this graph, and every fact it cites is re-checked against the graph."
-        actions={turns.length > 0 ? <Button onClick={() => { setTurns([]); setHistory([]); registry.current = new EvidenceRegistry(); }}><RotateCcw size={14} /> New conversation</Button> : undefined}
-      />
+  const committee = base.mode === "own" ? info.meta.conference.name : "GraphLearn 2027, the demo conference";
+  const form = (sticky: boolean) => (
+    <form className={sticky ? "sticky bottom-4 mt-6" : "mt-1"} onSubmit={(e) => { e.preventDefault(); submit(input); }}>
+      <div className="flex items-center gap-2 rounded-xl border bg-background p-2 shadow-sm focus-within:border-ring">
+        <input
+          className="h-11 flex-1 bg-transparent px-2 text-[15px] outline-none placeholder:text-muted-foreground"
+          placeholder="Ask about a reviewer or a paper"
+          value={input}
+          maxLength={1000}
+          onChange={(e) => setInput(e.target.value)}
+          disabled={running}
+          aria-label="Your question"
+          autoFocus={!sticky}
+        />
+        <Button variant="primary" className="h-10 w-10 !px-0" disabled={running || !input.trim()} aria-label="Ask">
+          {running ? <Spinner size={14} className="border-t-primary-foreground" /> : <ArrowUp size={16} />}
+        </Button>
+      </div>
+      <p className="mt-2 text-center text-xs text-muted-foreground">
+        {base.mode === "own"
+          ? "Runs on Cloudflare Workers AI. Your question and the facts it looks up (names, paper titles) are sent and not stored; the graph stays in your browser."
+          : "Runs on Cloudflare Workers AI. Questions and small tool results are sent; the graph stays in your browser."}
+      </p>
+    </form>
+  );
 
-      {turns.length === 0 && (
-        <div className="grid gap-2 sm:grid-cols-2">
-          {suggestions.map((s) => (
-            <button key={s} className="rounded-lg border bg-background px-4 py-3 text-left text-sm transition-colors hover:bg-accent" onClick={() => submit(s)} disabled={running}>
-              {s}
-            </button>
+  return (
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="min-w-0">
+        <PageHeader
+          title="Ask the graph"
+          description={`Ask in plain English about ${committee}. The answer comes from the graph, and every fact in it is checked.`}
+          actions={turns.length > 0 ? <Button onClick={() => { setTurns([]); setHistory([]); registry.current = new EvidenceRegistry(); }}><RotateCcw size={14} /> New conversation</Button> : undefined}
+        />
+
+        {turns.length === 0 && (
+          <div className="space-y-6">
+            {form(false)}
+            <div>
+              <div className="mb-2 text-sm font-medium">Try one</div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {suggestions.map((s) => (
+                  <button key={s} className="rounded-lg border bg-background px-4 py-3 text-left text-sm transition-colors hover:bg-accent" onClick={() => submit(s)} disabled={running}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <AttentionStrip items={attention} />
+          </div>
+        )}
+
+        <div className="space-y-4">
+          {turns.map((t, i) => (
+            <Fragment key={i}>
+              <div className="flex justify-end">
+                <div className="max-w-[85%] rounded-xl bg-primary px-4 py-2.5 text-[15px] text-primary-foreground">{t.question}</div>
+              </div>
+              <AssistantTurn t={t} running={running && i === turns.length - 1} />
+            </Fragment>
           ))}
         </div>
-      )}
-
-      <div className="space-y-4">
-        {turns.map((t, i) => (
-          <Fragment key={i}>
-            <div className="flex justify-end">
-              <div className="max-w-[85%] rounded-xl bg-primary px-4 py-2.5 text-[15px] text-primary-foreground">{t.question}</div>
-            </div>
-            <AssistantTurn t={t} running={running && i === turns.length - 1} />
-          </Fragment>
-        ))}
+        <div ref={endRef} />
+        {turns.length > 0 && form(true)}
       </div>
-      <div ref={endRef} />
 
-      <form className="sticky bottom-4 mt-6" onSubmit={(e) => { e.preventDefault(); submit(input); }}>
-        <div className="flex items-center gap-2 rounded-xl border bg-background p-2 shadow-sm">
-          <input
-            className="h-10 flex-1 bg-transparent px-2 text-[15px] outline-none placeholder:text-muted-foreground"
-            placeholder="Ask a question"
-            value={input}
-            maxLength={1000}
-            onChange={(e) => setInput(e.target.value)}
-            disabled={running}
-            aria-label="Your question"
-          />
-          <Button variant="primary" className="h-10 w-10 !px-0" disabled={running || !input.trim()} aria-label="Ask">
-            {running ? <Spinner size={14} className="border-t-primary-foreground" /> : <ArrowUp size={16} />}
-          </Button>
-        </div>
-        <p className="mt-2 text-center text-xs text-muted-foreground">
-          {base.mode === "own"
-            ? "Runs on Cloudflare Workers AI. Your question and the facts it looks up (names, paper titles) are sent and not stored; the graph stays in your browser."
-            : "Runs on Cloudflare Workers AI. Questions and small tool results are sent; the graph stays in your browser."}
-        </p>
-      </form>
+      <aside className="min-w-0" aria-label="Why a graph">
+        <WhyPanel base={base} analysis={analysis} suggestions={suggestions} onAsk={submit} disabled={running} />
+      </aside>
     </div>
   );
 }

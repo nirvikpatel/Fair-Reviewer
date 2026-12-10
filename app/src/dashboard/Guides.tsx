@@ -43,8 +43,9 @@ export function DemoGuide({ open, onClose, onUseOwn }: { open: boolean; onClose:
       }
     >
       <p className="text-[15px] leading-relaxed text-muted-foreground">
-        <span className="font-medium text-foreground">GraphLearn 2027</span> is a made-up conference built on real research records, so you can try every feature
-        without uploading anything.
+        Fair Reviewer is for <span className="font-medium text-foreground">academic peer review</span>: conferences, journals and grant panels.{" "}
+        <span className="font-medium text-foreground">GraphLearn 2027</span> is a made-up academic conference built on real research records, so you can try every feature without
+        uploading anything.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Box title="Real, from OpenAlex" tone="real">
@@ -61,13 +62,13 @@ export function DemoGuide({ open, onClose, onUseOwn }: { open: boolean; onClose:
       </div>
       <h3 className="mt-5 text-sm font-semibold">How to use it</h3>
       <ol className="mt-2 space-y-2.5">
-        <Step n={1} title="Overview.">Start with "Needs your attention".</Step>
-        <Step n={2} title="Conflicts.">Open any row to see the path in the graph, the publications behind it and the Cypher that found it.</Step>
-        <Step n={3} title="Assignment.">Compare topic matching alone with Fair Reviewer's conflict-free pick.</Step>
-        <Step n={4} title="Ask the graph.">Ask in plain English; every fact in the answer is checked against the graph.</Step>
+        <Step n={1} title="Ask the graph.">Click a suggested question. Every fact in the answer is checked against the graph.</Step>
+        <Step n={2} title="Ring alert.">Four reviewers who favoured each other in a loop, and why the usual checks miss them.</Step>
+        <Step n={3} title="Conflicts.">Open any row to see the path in the graph, the publications behind it and the Cypher that found it.</Step>
+        <Step n={4} title="Assignment.">Compare topic matching alone with Fair Reviewer's conflict-free pick.</Step>
       </ol>
       <p className="mt-5 rounded-lg bg-subtle px-3.5 py-3 text-[13.5px] leading-relaxed text-muted-foreground">
-        Have a real committee? Switch to <span className="font-medium text-foreground">Your data</span> at the top of the dashboard at any time.
+        Have a real committee? Switch to <span className="font-medium text-foreground">Your committee</span> at the top of the dashboard at any time.
       </p>
     </Modal>
   );
@@ -93,7 +94,11 @@ export function OwnGuide({ open, onClose, onSample }: { open: boolean; onClose: 
       }
     >
       <p className="text-[15px] leading-relaxed text-muted-foreground">
-        Run the same checks on your real papers and reviewers. You bring two spreadsheets; Fair Reviewer finds everyone's publications on OpenAlex and builds the graph in this tab.
+        For a <span className="font-medium text-foreground">conference, journal or grant panel</span> whose reviewers and authors are researchers. You bring two spreadsheets; Fair
+        Reviewer finds everyone's publications on OpenAlex and builds the graph in this tab.
+      </p>
+      <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
+        It finds conflicts from who published with whom, so it does not suit panels whose members do not publish research, such as hiring or pitch competitions.
       </p>
       <ol className="mt-4 space-y-3">
         <Step n={1} title="Prepare papers.csv.">

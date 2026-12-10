@@ -10,11 +10,29 @@ export function LogoMark({ size = 22 }: { size?: number }) {
   );
 }
 
-export function Logo({ href = "/" }: { href?: string }) {
+export const TAGLINE = "Academic peer review";
+
+/**
+ * The wordmark. "inline" puts the subtitle beside the name (site header),
+ * "stacked" puts it underneath (dashboard sidebar); "none" shows the name only.
+ */
+export function Logo({ href = "/", tagline = "none" }: { href?: string; tagline?: "none" | "inline" | "stacked" }) {
   return (
-    <a href={href} className="inline-flex items-center gap-2 font-semibold tracking-tight">
+    <a href={href} className="inline-flex items-center gap-2 font-semibold tracking-tight" aria-label={`Fair Reviewer, ${TAGLINE.toLowerCase()}`}>
       <LogoMark />
-      <span>Fair Reviewer</span>
+      {tagline === "stacked" ? (
+        <span className="flex flex-col leading-tight">
+          <span>Fair Reviewer</span>
+          <span className="text-[11px] font-normal tracking-normal text-muted-foreground">{TAGLINE}</span>
+        </span>
+      ) : (
+        <span className="flex items-baseline gap-2">
+          <span>Fair Reviewer</span>
+          {tagline === "inline" && (
+            <span className="hidden border-l pl-2 text-[13px] font-normal tracking-normal text-muted-foreground sm:inline">{TAGLINE}</span>
+          )}
+        </span>
+      )}
     </a>
   );
 }

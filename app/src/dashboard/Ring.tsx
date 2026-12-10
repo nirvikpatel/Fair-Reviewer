@@ -33,7 +33,7 @@ export default function RingPage() {
             {needs && (
               <p>
                 It needs bids and review scores. Add a <span className="font-medium text-foreground">pairs.csv</span> with the columns bid and score on the{" "}
-                <a className="font-medium text-foreground underline underline-offset-4" href={href("setup")}>Your data</a> page, or switch to the demo to see a planted ring.
+                <a className="font-medium text-foreground underline underline-offset-4" href={href("setup")}>Your files</a> page, or switch to the demo to see a planted ring.
               </p>
             )}
           </CardBody>

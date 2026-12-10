@@ -141,7 +141,7 @@ function LoadedCommittee() {
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => { setMode("own"); navigate("/app"); }}>Open the overview <ArrowRight size={15} /></Button>
+          <Button variant="primary" onClick={() => { setMode("own"); navigate("/app"); }}>Open the dashboard <ArrowRight size={15} /></Button>
           <Button
             onClick={async () => {
               const file = await loadCommittee();
@@ -312,8 +312,8 @@ export default function Setup({ onGuide, sample = 0 }: { onGuide: () => void; sa
   return (
     <div>
       <PageHeader
-        title="Your data"
-        description="Run every check on your own papers and reviewers. Your files are read in this browser; only public author ids are sent to OpenAlex."
+        title="Your committee"
+        description="For a conference, journal or grant panel whose reviewers and authors are researchers. Your files are read in this browser; only their ORCID iDs or OpenAlex ids are sent to OpenAlex, to find their publications."
         actions={
           <>
             <Button onClick={onGuide}>How it works</Button>

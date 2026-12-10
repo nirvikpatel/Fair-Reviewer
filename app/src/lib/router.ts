@@ -14,7 +14,8 @@ function parse(): Route {
   const parts = pathname.replace(/\/+$/, "").split("/").filter(Boolean).map(decodeURIComponent);
   const query = new URLSearchParams(search);
   if (parts[0] === "judges") return { area: "judges", page: "judges", arg: null, query };
-  if (parts[0] === "app") return { area: "app", page: parts[1] || "overview", arg: parts.length > 2 ? parts.slice(2).join("/") : null, query };
+  // /app opens on Ask the graph; /app/ask is the same page.
+  if (parts[0] === "app") return { area: "app", page: parts[1] === "ask" ? "home" : parts[1] || "home", arg: parts.length > 2 ? parts.slice(2).join("/") : null, query };
   return { area: "landing", page: "landing", arg: null, query };
 }
 
@@ -73,6 +74,7 @@ export function useRoute(): Route {
 /** Link to a dashboard page: href("conflicts", key) -> /app/conflicts/<key>. */
 export function href(page: string, arg?: string | null, query?: Record<string, string>): string {
   const qs = query ? `?${new URLSearchParams(query).toString()}` : "";
+  if (page === "home" || page === "ask") return `/app${qs}`;
   return `/app/${page}${arg ? `/${encodeURIComponent(arg)}` : ""}${qs}`;
 }
 

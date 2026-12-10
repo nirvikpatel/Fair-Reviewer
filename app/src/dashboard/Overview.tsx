@@ -1,9 +1,10 @@
 import { useMemo, type ReactNode } from "react";
-import { ArrowRight, CircleCheck, GitFork, ListChecks, Orbit, ShieldAlert } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useReady } from "../state/data";
 import { href } from "../lib/router";
 import { Card, CardBody, CardHeader, PageHeader, Stat, cx } from "../components/ui";
 import { Reveal } from "../components/motion";
+import { attentionItems } from "./attention";
 
 function ActionRow({ to, icon, tone, title, text }: { to: string; icon: ReactNode; tone: string; title: string; text: string }) {
   return (
@@ -27,81 +28,18 @@ export default function Overview() {
   const f = analysis.fairStats;
   const ring = analysis.rings[0];
   const hasBaseline = b.total > 0;
-  const hasDeclared = base.counts.declared > 0;
-  const current = own ? "current" : "round-one";
 
   const n = useMemo(() => {
     const all = [...analysis.conflicts.values()];
     return {
       conflicts: all.filter((c) => c.severity === "hard").length,
       hidden: all.filter((c) => c.severity === "soft").length,
-      coauthor: all.filter((c) => c.rules.includes("COAUTHOR")).length,
-      undeclared: all.filter((c) => c.rules.includes("COAUTHOR") && !c.declared).length,
     };
   }, [analysis]);
 
-  const gap = ring?.scoreGap.filter((g) => g.othersAvg !== null) || [];
-  const ringAvg = gap.length ? gap.reduce((s, g) => s + g.ringAvg, 0) / gap.length : 0;
-  const othersAvg = gap.length ? gap.reduce((s, g) => s + (g.othersAvg || 0), 0) / gap.length : 0;
-
-  const rows: ReactNode[] = [];
-  if (ring) {
-    rows.push(
-      <ActionRow
-        key="ring"
-        to={href("ring")}
-        tone="bg-loop-soft text-loop"
-        icon={<Orbit size={17} />}
-        title={`A suspected collusion ring of ${ring.members.length} reviewers`}
-        text={gap.length ? `They scored each other's papers ${ringAvg.toFixed(1)} on average; independent reviewers gave ${othersAvg.toFixed(1)}.` : "They bid eagerly on each other's papers and scored them 8 or more, in a loop."}
-      />,
-    );
-  }
-  if (hasBaseline) {
-    rows.push(
-      <ActionRow
-        key="baseline"
-        to={href("assign")}
-        tone={b.hardConflicts ? "bg-conflict-soft text-conflict" : "bg-clean-soft text-clean"}
-        icon={<ListChecks size={17} />}
-        title={`${b.hardConflicts} of ${b.total} ${current} assignments have a conflict`}
-        text={`Fair Reviewer reassigns all ${base.submissions.length} papers with ${f.hardConflicts} conflicts${own ? "" : " and almost the same expertise"}.`}
-      />,
-    );
-  } else {
-    rows.push(
-      <ActionRow
-        key="proposed"
-        to={href("assign")}
-        tone="bg-clean-soft text-clean"
-        icon={<CircleCheck size={17} />}
-        title={f.papersShort ? `${plural(f.papersShort, "paper")} still need a reviewer without a conflict` : `A conflict-free assignment is ready for all ${base.submissions.length} papers`}
-        text={`${info.meta.reviewersPerPaper} reviewers per paper, best topic match first, every conflict kept off.`}
-      />,
-    );
-  }
-  rows.push(
-    <ActionRow
-      key="coauthor"
-      to={hasDeclared ? href("conflicts", null, { filter: "undeclared" }) : href("conflicts")}
-      tone="bg-tie-soft text-tie"
-      icon={<ShieldAlert size={17} />}
-      title={hasDeclared ? `${plural(n.undeclared, "co-author conflict")} ${n.undeclared === 1 ? "was" : "were"} never declared` : `${plural(n.coauthor, "recent co-author conflict")}`}
-      text={hasDeclared ? "Reviewers who wrote with an author recently but did not list them." : `Reviewers who wrote a paper with an author in the last ${policy.coauthorYears} years.`}
-    />,
-  );
-  if (rows.length < 3 || own) {
-    rows.push(
-      <ActionRow
-        key="hidden"
-        to={href("conflicts")}
-        tone="bg-tie-soft text-tie"
-        icon={<GitFork size={17} />}
-        title={`${plural(n.hidden, "hidden tie")} through shared co-authors`}
-        text={`Reviewer and author never wrote together, but both wrote with ${policy.minShared} or more of the same people.`}
-      />,
-    );
-  }
+  const rows: ReactNode[] = attentionItems(base, analysis, policy, info).map((it) => (
+    <ActionRow key={it.key} to={it.to} tone={it.tone} icon={it.icon} title={it.title} text={it.text} />
+  ));
 
   const description = own
     ? `${info.meta.conference.name}: ${plural(base.submissions.length, "paper")} and ${plural(base.reviewers.length, "reviewer")}, checked against ${base.counts.works.toLocaleString()} publications from OpenAlex.`
@@ -207,7 +145,7 @@ export default function Overview() {
               )}
               {ownInfo.note && <p>{ownInfo.note}</p>}
               <a href={href("setup")} className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline">
-                Your data and files <ArrowRight size={14} />
+                Your files <ArrowRight size={14} />
               </a>
             </CardBody>
           ) : (
