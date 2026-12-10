@@ -62,6 +62,20 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
+# OpenAlex sometimes lists a venue or organisation as an author
+# ("Association for Computational Linguistics 2026"). They are not people and
+# must not become shared co-authors.
+ORG_AUTHOR = re.compile(
+    r"\b(association|society|conference|proceedings|committee|consortium|workshop|"
+    r"organi[sz]ation|organi[sz]ers?|collaboration|foundation)\b|\b(19|20)\d{2}\b",
+    re.I,
+)
+
+
+def is_org_author(name: str | None) -> bool:
+    return bool(ORG_AUTHOR.search(name or ""))
+
+
 def clean_title(t: str | None) -> str:
     t = re.sub(r"<[^>]+>", "", t or "").strip()
     return re.sub(r"\s+", " ", t)
@@ -173,6 +187,8 @@ def main() -> None:
         for a in auths:
             aid = short_id((a.get("author") or {}).get("id"))
             if not aid:
+                continue
+            if aid not in core and is_org_author((a.get("author") or {}).get("display_name")):
                 continue
             names.setdefault(aid, (a.get("author") or {}).get("display_name") or aid)
             ids.append(aid)

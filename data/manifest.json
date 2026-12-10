@@ -1,16 +1,16 @@
 {
-  "generatedAt": "2026-12-10T05:02:39Z",
+  "generatedAt": "2026-12-10T06:46:45Z",
   "nodes": {
     "Conference": 1,
-    "Person": 1973,
+    "Person": 1969,
     "Institution": 793,
     "Topic": 151,
-    "Work": 4274,
+    "Work": 4224,
     "Submission": 36
   },
   "relationships": {
-    "AUTHORED": 14482,
-    "COAUTHOR": 5853,
+    "AUTHORED": 14352,
+    "COAUTHOR": 5811,
     "AFFILIATED": 1452,
     "EXPERT_IN": 580,
     "ABOUT": 100,
