@@ -35,7 +35,8 @@ export function engineParts(wasmPath: string, partBytes = 400_000): Plugin {
   const pkg = JSON.parse(readFileSync(join(dirname(wasmPath), "package.json"), "utf8")) as { name: string; version: string };
   const mirror = `https://cdn.jsdelivr.net/npm/${pkg.name}@${pkg.version}/relate_bg.wasm`;
   const wasmSha = createHash("sha256").update(wasm).digest("hex");
-  const manifest = { urls: parts.map((p) => "/" + p.fileName), sha, gzBytes: gz.length, wasmBytes: wasm.length, mirror, wasmSha };
+  // Paths are relative: the worker resolves them against the copy of the build it came from.
+  const manifest = { urls: parts.map((p) => p.fileName), sha, gzBytes: gz.length, wasmBytes: wasm.length, mirror, wasmSha };
   return {
     name: "relate-engine-parts",
     config: () => ({ define: { __ENGINE_PARTS__: JSON.stringify(manifest) } }),

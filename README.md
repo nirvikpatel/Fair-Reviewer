@@ -113,7 +113,7 @@ Header names are matched loosely (`Paper ID`, `paper_id` and `id` all work), fil
 
 **Where your data goes.** The files are parsed in the browser and never uploaded. Only ORCID iDs and OpenAlex ids are sent, to `api.openalex.org`. Topic matching uses TF-IDF vectors computed in the browser, so no paper text goes to an AI service. The built graph is kept in this browser's IndexedDB so it survives a reload; **Save committee file** downloads it and **Remove my data** deletes it. Ask the graph is the one exception: your question and the facts it looks up are sent to Workers AI (not stored), under a separate system prompt for real committees.
 
-**The engine download.** The first dashboard visit downloads the Relate engine (9.5 MB of WebAssembly, 3.5 MB gzipped) as nine parts that are retried on their own and cached for a year. If this site is slow from your network (some networks reach Cloudflare's workers.dev slowly), the same file is also fetched from the `@relate/relate-wasm` npm package on jsDelivr and used only if its SHA-256 matches this build; no data is sent with it.
+**Where the files come from.** The page is served by the Worker on workers.dev. Some networks reach workers.dev through a distant Cloudflare location: in tests from Indian ISPs (Airtel, Jio), requests went to Paris, Singapore or Newark and some timed out, while the same networks reached Cloudflare Pages in their own city. So the build is also deployed, without the page, to a Pages project (`fair-reviewer-assets.pages.dev`), and the page loads its code, styles, the demo graph and the engine from there. If that copy fails, or has not started the app after 8 seconds, the page loads the same files from workers.dev ([`app/asset-host.ts`](app/asset-host.ts)). The Relate engine (9.5 MB of WebAssembly, 3.5 MB gzipped) comes as nine parts that are retried on their own and cached for a year; if they are slow, the same file is also fetched from the `@relate/relate-wasm` npm package on jsDelivr and used only if its SHA-256 matches this build. No data is sent with any of these files.
 
 **Limits.** 300 papers, 300 reviewers and 400 different people per committee without an OpenAlex key, because each person costs one OpenAlex request and keyless use shares a daily budget per network. A free OpenAlex API key, entered on the page and sent only to OpenAlex, raises the limit to 1,500 people. Each person's publications from the last 8 years are read, up to 200. Ids OpenAlex does not know are listed after the build: unknown reviewers are left out, and conflicts with unknown authors cannot be checked.
 
@@ -327,7 +327,10 @@ npx wrangler dev                    # http://localhost:8787 (the AI needs `npx w
 ```bash
 npx wrangler login
 python3 -c "import secrets; print(secrets.token_urlsafe(36), end='')" | npx wrangler secret put AGENT_SECRET   # required
-npm run deploy                                  # builds the app, deploys Worker + assets
+FR_ASSET_ORIGIN= npm run build && npx wrangler deploy   # page and files from the Worker only
+# This repo's `npm run deploy` also puts the files on its Pages project first (scripts/pages-assets.mjs).
+# For your own Pages copy: create a project, set FR_ASSET_ORIGIN=https://<project>.pages.dev
+# and change the project name in package.json's deploy:assets.
 # The build keeps earlier builds' code files for 7 days (scripts/assets-history.mjs),
 # so a tab opened before a deploy keeps working; a tab that still misses a file reloads itself.
 npx wrangler secret put OPENALEX_API_KEY        # optional: server-side, cached OpenAlex lookups
@@ -378,7 +381,7 @@ flowchart LR
 - **No single visitor can drain it.** Each visitor (a keyed hash of the IP, IPv6 grouped by /64, never the raw address) gets a daily dollar allowance ($0.30 by default) and a call limit, plus per-minute rate limits.
 - **Not a free chatbot.** The Worker fixes the system prompt and tool list, and it signs every assistant turn it returns (HMAC-SHA256). The browser can replay the model's real turns for follow-up questions but cannot write its own, tool results must be JSON objects, and sizes, tool names and tool rounds are capped. Cross-origin requests are refused and errors never echo internals.
 - **Prompt-injection aware.** Paper titles and names come from outside data, so the system prompt tells the model to treat tool output as data, and every claim is re-checked against the graph anyway.
-- **Strict browser headers.** Content-Security-Policy allows scripts only from the site itself (`'wasm-unsafe-eval'` for the engine, no inline scripts, no third parties), plus HSTS, `X-Frame-Options: DENY`, `nosniff` and a restrictive Permissions-Policy ([`app/public/_headers`](app/public/_headers)).
+- **Strict browser headers.** Content-Security-Policy allows scripts only from the site itself and its own Pages copy (`'wasm-unsafe-eval'` for the engine; the one inline script, the file loader, is allowed by its SHA-256; no third parties), plus HSTS, `X-Frame-Options: DENY`, `nosniff` and a restrictive Permissions-Policy ([`app/public/_headers`](app/public/_headers)).
 - **Secrets stay server-side.** The OpenAlex key, if set, is a Worker secret; CSV exports guard against spreadsheet formula injection.
 
 ## Repository layout

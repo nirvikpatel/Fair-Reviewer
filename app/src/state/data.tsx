@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { graph, type GraphLike } from "../graph/client";
+import { assetUrl } from "../lib/assets";
 import type { DbName, GraphFile, GraphMeta, LoadInfo } from "../graph/protocol";
 import type { Assignment, AssignmentStats, Conflict, Policy, Ring } from "../graph/model";
 import { DEFAULT_POLICY } from "../graph/model";
@@ -134,7 +135,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     patch("demo", { status: "loading" });
     (async () => {
       try {
-        const info = await graph.load("demo", "/data/graphlearn-2027.json", (step, pct) => patch("demo", { step, pct }));
+        const info = await graph.load("demo", assetUrl("data/graphlearn-2027.json"), (step, pct) => patch("demo", { step, pct }));
         await prepare("demo", info);
       } catch (err) {
         patch("demo", { status: "error", error: err instanceof Error ? err.message : String(err) });

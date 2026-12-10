@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, CircleAlert, Download, FileUp, FolderOpen, LockKeyhole, Play, Trash2, Upload, X } from "lucide-react";
 import { useData } from "../state/data";
 import { navigate } from "../lib/router";
+import { assetUrl } from "../lib/assets";
 import { download } from "../lib/download";
 import { Badge, Button, Card, CardBody, CardHeader, Disclosure, PageHeader, Spinner, cx } from "../components/ui";
 import { LIMITS, TEMPLATES, parsePairs, parsePapers, parseReviewers, refKey, type Parsed } from "../own/files";
@@ -13,9 +14,9 @@ type Loaded = { name: string; text: string };
 
 const SAMPLE = {
   name: "Sample: recommender-systems committee",
-  files: { papers: "/samples/papers.csv", reviewers: "/samples/reviewers.csv", pairs: "/samples/pairs.csv" } as Record<Kind, string>,
+  files: { papers: assetUrl("samples/papers.csv"), reviewers: assetUrl("samples/reviewers.csv"), pairs: assetUrl("samples/pairs.csv") } as Record<Kind, string>,
   /** The same sample, built earlier by the same code, for when OpenAlex cannot be reached. */
-  prebuilt: "/samples/committee.json",
+  prebuilt: assetUrl("samples/committee.json"),
 };
 
 async function readFile(f: File, maxBytes: number): Promise<string> {

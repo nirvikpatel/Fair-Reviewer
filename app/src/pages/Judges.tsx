@@ -282,7 +282,7 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
                 ["Your committee: publication lookups", "sent from the browser straight to OpenAlex", "ORCID iDs and OpenAlex ids only"],
                 ["Your committee: the built graph", "Relate in the tab, plus this browser's IndexedDB", "No; \"Remove my data\" deletes it"],
                 ["Your committee: expertise matching", "TF-IDF vectors computed in the browser", "No; the demo's neural embeddings are not used for your text"],
-                ["The Relate engine file (public code, no data)", "this site; on a slow connection also jsDelivr, a public CDN, accepted only if its SHA-256 matches this build", "Nothing is sent; the CDN sees your IP address, like any website"],
+                ["The app's code, the demo graph and the Relate engine (public files, no committee data)", "a copy of this build on Cloudflare Pages, which many networks reach faster than workers.dev, with this site as the fallback; on a slow connection the engine also from jsDelivr, a public CDN, accepted only if its SHA-256 matches this build", "Nothing is sent; each host sees your IP address, like any website"],
                 ["Budget counters", "Cloudflare Durable Object", "Keyed hash of the visitor IP and costs only"],
                 ["Source records", "OpenAlex (CC0)", "Public data"],
               ]}
@@ -335,7 +335,7 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
             <ul className="mt-6 space-y-3 text-[15px] leading-relaxed text-muted-foreground">
               <li><span className="font-medium text-foreground">Hard spend cap.</span> AI spend can never pass $5 per UTC day, even under concurrent load; each visitor (keyed hash of the IP, IPv6 by /64) also has a daily dollar allowance.</li>
               <li><span className="font-medium text-foreground">Not a free chatbot.</span> The system prompt and tools are fixed server-side, and only the model's own signed turns can be replayed.</li>
-              <li><span className="font-medium text-foreground">Strict browser policy.</span> Content-Security-Policy allows scripts only from this site (plus <M>wasm-unsafe-eval</M> for the engine), no inline scripts, no third parties; HSTS, frame denial, nosniff.</li>
+              <li><span className="font-medium text-foreground">Strict browser policy.</span> Content-Security-Policy allows scripts only from this site and its own Pages copy (plus <M>wasm-unsafe-eval</M> for the engine); the one inline script, the file loader, is pinned by its SHA-256; no third parties; HSTS, frame denial, nosniff.</li>
               <li><span className="font-medium text-foreground">Untrusted text stays text.</span> OpenAlex titles and model output render as React text; the prompt treats tool output as data; every claim is re-checked; CSV exports neutralise formulas.</li>
               <li><span className="font-medium text-foreground">Secrets server-side.</span> The signing secret and optional OpenAlex key are Worker secrets, never shipped to the browser.</li>
               <li><span className="font-medium text-foreground">Injection-safe queries.</span> User and model input always reach Cypher as parameters, never as query text.</li>

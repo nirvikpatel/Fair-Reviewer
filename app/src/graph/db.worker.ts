@@ -11,6 +11,7 @@ import { isWasmTrap } from "@relate/relate-wasm/trap.js";
 import schemaSrc from "../../../queries/schema.cypher?raw";
 import deriveSrc from "../../../queries/derive.cypher?raw";
 import { splitStatements } from "./queries";
+import { assetUrl } from "../lib/assets";
 import type { DbName, DbRequest, DbResponse, GraphFile, LoadInfo } from "./protocol";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -70,6 +71,8 @@ function post(msg: DbResponse) {
 /** The engine as gzipped parts (see app/engine-parts.ts), set at build time. */
 declare const __ENGINE_PARTS__: { urls: string[]; sha: string[]; gzBytes: number; wasmBytes: number; mirror: string; wasmSha: string };
 const PARTS = __ENGINE_PARTS__;
+/** The parts come from the same copy of the build as this worker (see lib/assets.ts). */
+const PART_URLS = PARTS.urls.map(assetUrl);
 /** A request that receives nothing for this long is cancelled and tried again. */
 const STALL_MS = 15_000;
 const ATTEMPTS = 6;
@@ -167,17 +170,17 @@ async function fetchWithRetry(
   }
 }
 
-/** This site's copy: nine gzipped parts, a few at a time, each retried on its own (cached once finished). */
+/** This build's copy (Cloudflare Pages, or this site): nine gzipped parts, a few at a time, each retried on its own (cached once finished). */
 async function fromSite(onBytes: (n: number) => void, onRetry: (attempt: number) => void, outer: AbortSignal): Promise<Response> {
-  const parts: Uint8Array[] = new Array(PARTS.urls.length);
+  const parts: Uint8Array[] = new Array(PART_URLS.length);
   let next = 0;
   const worker = async () => {
-    while (next < PARTS.urls.length && !outer.aborted) {
+    while (next < PART_URLS.length && !outer.aborted) {
       const i = next++;
-      parts[i] = await fetchWithRetry(PARTS.urls[i], onBytes, onRetry, { sha: PARTS.sha[i], outer });
+      parts[i] = await fetchWithRetry(PART_URLS[i], onBytes, onRetry, { sha: PARTS.sha[i], outer });
     }
   };
-  await Promise.all(Array.from({ length: Math.min(AT_ONCE, PARTS.urls.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, PART_URLS.length) }, worker));
   if (outer.aborted) throw new Error("cancelled");
   const joined = new Blob(parts as BlobPart[]).stream().pipeThrough(new DecompressionStream("gzip"));
   return new Response(joined, { headers: { "Content-Type": "application/wasm" } });
@@ -190,8 +193,8 @@ async function fromMirror(onBytes: (n: number) => void, outer: AbortSignal): Pro
 }
 
 /**
- * Download the engine. This site's parts start at once; if they are slow (some networks reach
- * Cloudflare's workers.dev slowly), the CDN copy starts too after a few seconds, and whichever
+ * Download the engine. This build's parts start at once; if they are slow, the copy in the npm
+ * package on jsDelivr starts too after a few seconds, and whichever
  * finishes first is used. The loading screen shows the speed, so a slow network is visible.
  */
 async function downloadEngine(progress: (step: string, pct: number) => void): Promise<Response> {

@@ -14,10 +14,16 @@ window.addEventListener("vite:preloadError", (event) => {
   if (reloadForNewVersion()) event.preventDefault();
 });
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <DataProvider>
-      <App />
-    </DataProvider>
-  </StrictMode>,
-);
+// The page's loader (app/asset-host.ts) may start this site's copy of the code when the Pages
+// copy is slow; if both arrive, only the first one runs the app.
+const boot = window as Window & { __fairReviewerStarted?: boolean };
+if (!boot.__fairReviewerStarted) {
+  boot.__fairReviewerStarted = true;
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <DataProvider>
+        <App />
+      </DataProvider>
+    </StrictMode>,
+  );
+}

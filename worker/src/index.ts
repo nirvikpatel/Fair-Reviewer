@@ -2,7 +2,8 @@
  * Fair Reviewer API (Cloudflare Worker).
  *
  * Static files (the app, the Relate WASM engine, the demo graph) are served by
- * Workers Static Assets with the security headers in app/public/_headers.
+ * Workers Static Assets with the security headers in app/public/_headers; the page
+ * loads them from a copy on Cloudflare Pages first (app/asset-host.ts).
  * This Worker only handles /api/*:
  *
  *   GET  /api/status                  AI on/off, model, today's budget
