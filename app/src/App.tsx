@@ -4,11 +4,14 @@ import { useRoute } from "./lib/router";
 import { Spinner, buttonClass } from "./components/ui";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
-const Landing = lazy(() => import("./pages/Landing"));
-const Judges = lazy(() => import("./pages/Judges"));
+import Landing from "./pages/Landing";
+import Judges from "./pages/Judges";
+
+// The landing and judges pages are small and come with the first download, so they show at once.
+// The dashboard (graph engine, charts, Cypher editor) loads only when it is opened.
 const Dashboard = lazy(() => import("./dashboard/Shell"));
 
-/** Shown while a page's code downloads. After a few seconds it says so and offers a reload. */
+/** Shown while the dashboard's code downloads. After a few seconds it says so and offers a reload. */
 function Fallback() {
   const [slow, setSlow] = useState(false);
   useEffect(() => {

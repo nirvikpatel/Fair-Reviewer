@@ -7,7 +7,7 @@ import { CountUp, Reveal } from "../components/motion";
 import { Code } from "../components/Code";
 import { LinkButton } from "../components/ui";
 import { CompareTable, DemoExamples } from "../components/WhyGraph";
-import { useData } from "../state/data";
+import { prefetchDashboard } from "../lib/prefetch";
 import { FACTS, LINKS } from "../content/facts";
 
 const RING_QUERY = `// A collusion ring: favours that close into a loop.
@@ -29,31 +29,19 @@ function Section({ id, eyebrow, title, children, className }: { id?: string; eye
 }
 
 export default function Landing() {
-  const { start } = useData();
-
-  // Warm up the graph engine in the background once the page is idle, so the
-  // dashboard opens instantly. Skipped on slow or data-saving connections, where
-  // it would compete with the page itself; it also starts when a visitor points
-  // at a dashboard link.
+  // Fetch the dashboard's files at low priority only when a visitor points at a dashboard link.
+  // Nothing downloads in the background otherwise, so a slow connection only carries this page.
   useEffect(() => {
-    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    if (conn?.saveData || /(^|-)2g$|^3g$/.test(conn?.effectiveType || "")) return;
-    const idle = (cb: () => void) => {
-      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(cb, { timeout: 6000 });
-      else globalThis.setTimeout(cb, 3000);
-    };
-    const id = window.setTimeout(() => idle(start), 2500);
     const onIntent = (e: Event) => {
-      if ((e.target as HTMLElement | null)?.closest?.('a[href^="/app"]')) start();
+      if ((e.target as HTMLElement | null)?.closest?.('a[href^="/app"]')) prefetchDashboard();
     };
     document.addEventListener("pointerover", onIntent);
     document.addEventListener("focusin", onIntent);
     return () => {
-      window.clearTimeout(id);
       document.removeEventListener("pointerover", onIntent);
       document.removeEventListener("focusin", onIntent);
     };
-  }, [start]);
+  }, []);
 
   return (
     <div className="min-h-screen">

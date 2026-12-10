@@ -197,11 +197,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Whatever the mode, make sure its graph is on its way.
-  useEffect(() => {
-    if (mode === "own") restoreOwn();
-  }, [mode, restoreOwn]);
-
   const active = slots[mode];
 
   const setPolicy = useCallback(

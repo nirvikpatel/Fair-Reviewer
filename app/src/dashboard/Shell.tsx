@@ -128,7 +128,7 @@ function Page({ page, arg, query, onGuide, sample }: { page: string; arg: string
 
 export default function Shell({ page, arg, query }: { page: string; arg: string | null; query: URLSearchParams }) {
   const data = useData();
-  const { mode, setMode, start, slots } = data;
+  const { mode, setMode, start, restoreOwn, slots } = data;
   const [open, setOpen] = useState(false);
   const [guide, setGuide] = useState<Mode | null>(null);
   const [sample, setSample] = useState(0);
@@ -138,9 +138,11 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
   useEffect(() => {
     if (page === "setup" && mode !== "own") setMode("own");
   }, [page, mode, setMode]);
+  // The graph engine starts only here, in the dashboard: the demo graph, or a committee saved in this browser.
   useEffect(() => {
     if (mode === "demo") start();
-  }, [mode, start]);
+    else restoreOwn();
+  }, [mode, start, restoreOwn]);
   // With no committee built yet, every page of "Your committee" is the setup page.
   useEffect(() => {
     if (mode === "own" && (slots.own.status === "empty" || slots.own.status === "error") && page !== "setup") navigate("/app/setup", { replace: true });
