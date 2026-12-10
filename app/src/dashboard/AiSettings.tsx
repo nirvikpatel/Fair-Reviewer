@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CircleAlert, CircleCheck, ExternalLink, KeyRound } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Check, ChevronDown, CircleAlert, CircleCheck, ExternalLink, KeyRound } from "lucide-react";
 import { Modal } from "../components/Modal";
 import { Button, Segmented, Spinner, cx } from "../components/ui";
 import {
@@ -11,7 +11,136 @@ import { AgentError, listModels } from "../agent/providers";
 const inputClass = "h-9 w-full rounded-md border bg-background px-3 text-sm outline-none placeholder:text-muted-foreground focus:border-ring";
 const OWN: OwnProvider[] = ["openai", "anthropic", "gemini", "openrouter"];
 
-type Check = { state: "idle" } | { state: "checking" } | { state: "ok"; count: number } | { state: "error"; message: string };
+type KeyCheck = { state: "idle" } | { state: "checking" } | { state: "ok"; count: number } | { state: "error"; message: string };
+
+/**
+ * The model id: a searchable list once the key has been checked, a text field before that.
+ * Every model stays visible whatever is selected (a datalist would only show the ones that
+ * match the current value), and a typed id that is not in the list can still be used.
+ */
+function ModelPicker({ value, models, onChange }: { value: string; models: string[]; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [active, setActive] = useState(0);
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+
+  const query = q.trim().toLowerCase();
+  const shown = query ? models.filter((m) => m.toLowerCase().includes(query)) : models;
+  const custom = q.trim() && !models.includes(q.trim()) ? q.trim() : "";
+  const options = custom ? [...shown, custom] : shown;
+
+  useEffect(() => {
+    if (!open) return;
+    setActive(Math.max(0, models.indexOf(value)));
+    search.current?.focus({ preventScroll: true });
+    // Scroll the dialog so the whole list is in view.
+    requestAnimationFrame(() => box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  useEffect(() => {
+    list.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active, open, q]);
+  useEffect(() => setOpen(false), [models]);
+
+  if (!models.length) {
+    return (
+      <input
+        className={cx(inputClass, "font-mono text-[13px]")}
+        aria-label="Model"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="Check the key to list models, or type a model id"
+        value={value}
+        maxLength={200}
+        onChange={(e) => onChange(e.target.value.trim())}
+      />
+    );
+  }
+
+  const pick = (m: string) => {
+    onChange(m);
+    setOpen(false);
+    setQ("");
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((a) => Math.min(options.length - 1, a + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => Math.max(0, a - 1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (options[active]) pick(options[active]);
+    } else if (e.key === "Escape") {
+      // Close the list, not the whole dialog.
+      e.stopPropagation();
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div>
+      <button
+        type="button"
+        aria-label="Model"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={cx(inputClass, "flex items-center justify-between gap-2 text-left font-mono text-[13px]")}
+      >
+        <span className={cx("truncate", !value && "font-sans text-muted-foreground")}>{value || "Choose a model"}</span>
+        <ChevronDown size={14} className={cx("shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div ref={box} className="mt-1.5 scroll-mb-4 overflow-hidden rounded-md border bg-background shadow-sm">
+          <div className="border-b p-1.5">
+            <input
+              ref={search}
+              className="h-8 w-full rounded px-2 text-sm outline-none placeholder:text-muted-foreground"
+              placeholder={`Search ${models.length} models, or type a model id`}
+              aria-label="Search models"
+              aria-controls="ai-model-list"
+              autoComplete="off"
+              spellCheck={false}
+              value={q}
+              maxLength={200}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setActive(0);
+              }}
+              onKeyDown={onKey}
+            />
+          </div>
+          <ul ref={list} id="ai-model-list" role="listbox" aria-label="Models" className="max-h-56 overflow-y-auto p-1">
+            {options.map((m, i) => {
+              const isCustom = Boolean(custom) && i === options.length - 1;
+              return (
+                <li
+                  key={`${isCustom ? "custom:" : ""}${m}`}
+                  data-i={i}
+                  role="option"
+                  aria-selected={m === value}
+                  onMouseEnter={() => setActive(i)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pick(m)}
+                  className={cx("flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 text-[13px]", i === active && "bg-accent")}
+                >
+                  <span className="truncate">
+                    {isCustom ? <>Use <span className="font-mono">{m}</span></> : <span className="font-mono">{m}</span>}
+                  </span>
+                  {m === value && <Check size={14} className="shrink-0" />}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Fair Reviewer's model on Workers AI, as reported by /api/status. */
 function useHosted(open: boolean) {
@@ -46,7 +175,7 @@ export function AiSettingsDialog() {
   const [draft, setDraft] = useState<AiSettings>(saved);
   const [lastOwn, setLastOwn] = useState<OwnProvider>("openai");
   const [models, setModels] = useState<string[]>([]);
-  const [check, setCheck] = useState<Check>({ state: "idle" });
+  const [check, setCheck] = useState<KeyCheck>({ state: "idle" });
   const [problem, setProblem] = useState("");
   const abort = useRef<AbortController | null>(null);
 
@@ -186,23 +315,14 @@ export function AiSettingsDialog() {
               </p>
             )}
 
-            <label className="block">
+            {/* Not a <label>: a label would pass clicks on the list to the button. */}
+            <div>
               <span className="font-medium">Model</span>
-              <input
-                className={cx(inputClass, "mt-1.5 font-mono text-[13px]")}
-                list="ai-models"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder={models.length ? "Choose from the list or type an id" : "Check the key to list models, or type a model id"}
-                value={draft.model}
-                maxLength={200}
-                onChange={(e) => setDraft({ ...draft, model: e.target.value.trim() })}
-              />
-              <datalist id="ai-models">
-                {models.map((m) => <option key={m} value={m} />)}
-              </datalist>
+              <div className="mt-1.5">
+                <ModelPicker value={draft.model} models={models} onChange={(model) => setDraft((d) => ({ ...d, model }))} />
+              </div>
               <span className="mt-1 block text-[12.5px] text-muted-foreground">The model must support tool calls (function calling).</span>
-            </label>
+            </div>
 
             <label className="flex items-start gap-2.5">
               <input type="checkbox" className="mt-0.5 accent-current" checked={draft.remember} onChange={(e) => setDraft({ ...draft, remember: e.target.checked })} />
