@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { Plugin } from "vite";
 
@@ -14,6 +15,11 @@ import type { Plugin } from "vite";
  *
  * The worker learns the part URLs from __ENGINE_PARTS__. Part names carry a hash of the
  * engine, so a new engine never mixes with cached parts of an old one.
+ *
+ * Some networks reach this site's host (Cloudflare workers.dev) far more slowly than the rest
+ * of the internet. The same file is published on npm, so the manifest also names its copy on
+ * jsDelivr, a public CDN; the worker uses it only when this site is slow, and accepts it only
+ * if its SHA-256 matches the engine built here.
  */
 export function engineParts(wasmPath: string, partBytes = 400_000): Plugin {
   const wasm = readFileSync(wasmPath);
@@ -26,7 +32,10 @@ export function engineParts(wasmPath: string, partBytes = 400_000): Plugin {
   // A checksum per part lets the worker reject a wrong answer (such as the HTML page a CDN can
   // return for a file that has not reached it yet) and fetch that part again past the cache.
   const sha = parts.map((p) => createHash("sha256").update(p.data).digest("hex").slice(0, 16));
-  const manifest = { urls: parts.map((p) => "/" + p.fileName), sha, gzBytes: gz.length, wasmBytes: wasm.length };
+  const pkg = JSON.parse(readFileSync(join(dirname(wasmPath), "package.json"), "utf8")) as { name: string; version: string };
+  const mirror = `https://cdn.jsdelivr.net/npm/${pkg.name}@${pkg.version}/relate_bg.wasm`;
+  const wasmSha = createHash("sha256").update(wasm).digest("hex");
+  const manifest = { urls: parts.map((p) => "/" + p.fileName), sha, gzBytes: gz.length, wasmBytes: wasm.length, mirror, wasmSha };
   return {
     name: "relate-engine-parts",
     config: () => ({ define: { __ENGINE_PARTS__: JSON.stringify(manifest) } }),

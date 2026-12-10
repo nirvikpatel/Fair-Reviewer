@@ -68,29 +68,41 @@ function post(msg: DbResponse) {
 }
 
 /** The engine as gzipped parts (see app/engine-parts.ts), set at build time. */
-declare const __ENGINE_PARTS__: { urls: string[]; sha: string[]; gzBytes: number; wasmBytes: number };
+declare const __ENGINE_PARTS__: { urls: string[]; sha: string[]; gzBytes: number; wasmBytes: number; mirror: string; wasmSha: string };
 const PARTS = __ENGINE_PARTS__;
 /** A request that receives nothing for this long is cancelled and tried again. */
 const STALL_MS = 15_000;
 const ATTEMPTS = 6;
 const AT_ONCE = 3;
+/** If this site has delivered less than this share of the engine after MIRROR_AFTER_MS, also try the CDN copy. */
+const MIRROR_AFTER_MS = 3000;
+const MIRROR_IF_BELOW = 0.35;
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(t);
+      resolve();
+    });
+  });
 
 /**
- * Fetch one URL completely, cancelling it if no data arrives for STALL_MS.
- * onBytes receives the size of every chunk as it arrives.
+ * Fetch one URL completely, cancelling it if no data arrives for STALL_MS or when `outer`
+ * aborts. onBytes receives the size of every chunk as it arrives.
  */
-async function fetchAll(url: string, onBytes: (n: number) => void, fresh = false): Promise<Uint8Array> {
+async function fetchAll(url: string, onBytes: (n: number) => void, opts: { fresh?: boolean; outer?: AbortSignal } = {}): Promise<Uint8Array> {
   const ctl = new AbortController();
-  let timer = setTimeout(() => ctl.abort(), STALL_MS);
+  const stop = () => ctl.abort();
+  opts.outer?.addEventListener("abort", stop);
+  let timer = setTimeout(stop, STALL_MS);
   const alive = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => ctl.abort(), STALL_MS);
+    timer = setTimeout(stop, STALL_MS);
   };
   try {
     // After a failed try, skip the browser cache: it may hold a wrong copy.
-    const res = await fetch(url, { signal: ctl.signal, cache: fresh ? "reload" : "default" });
+    const res = await fetch(url, { signal: ctl.signal, cache: opts.fresh ? "reload" : "default" });
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
     if (/text\/html/.test(res.headers.get("content-type") || "")) throw new Error("got a page instead of the file");
     const reader = res.body.getReader();
@@ -113,19 +125,26 @@ async function fetchAll(url: string, onBytes: (n: number) => void, fresh = false
     return out;
   } finally {
     clearTimeout(timer);
+    opts.outer?.removeEventListener("abort", stop);
   }
 }
 
-async function sha16(bytes: Uint8Array): Promise<string> {
+async function sha256(bytes: Uint8Array, hexChars = 64): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
-  return Array.from(d.subarray(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("").slice(0, hexChars);
 }
 
 /**
  * fetchAll with retries and a growing pause; progress for a failed try is taken back.
- * With an expected checksum, a part that does not match counts as a failed try.
+ * With an expected checksum, a file that does not match counts as a failed try.
  */
-async function fetchWithRetry(url: string, onBytes: (n: number) => void, onRetry: (attempt: number) => void, sha?: string): Promise<Uint8Array> {
+async function fetchWithRetry(
+  url: string,
+  onBytes: (n: number) => void,
+  onRetry: (attempt: number) => void,
+  opts: { sha?: string; outer?: AbortSignal; attempts?: number } = {},
+): Promise<Uint8Array> {
+  const attempts = opts.attempts ?? ATTEMPTS;
   for (let attempt = 1; ; attempt++) {
     let got = 0;
     try {
@@ -135,63 +154,105 @@ async function fetchWithRetry(url: string, onBytes: (n: number) => void, onRetry
           got += n;
           onBytes(n);
         },
-        attempt > 1,
+        { fresh: attempt > 1, outer: opts.outer },
       );
-      if (sha && (await sha16(bytes)) !== sha) throw new Error("the file arrived damaged");
+      if (opts.sha && (await sha256(bytes, opts.sha.length)) !== opts.sha) throw new Error("the file arrived damaged");
       return bytes;
     } catch (err) {
       onBytes(-got);
-      if (attempt >= ATTEMPTS) throw err;
+      if (attempt >= attempts || opts.outer?.aborted) throw err;
       onRetry(attempt + 1);
-      await sleep(Math.min(8000, 1000 * 2 ** (attempt - 1)));
+      await sleep(Math.min(8000, 1000 * 2 ** (attempt - 1)), opts.outer);
     }
   }
 }
 
-/**
- * Download the engine's parts, a few at a time, each retried on its own, then join and
- * decompress them for the compiler. Finished parts are cached by the browser, so after a
- * reload only the missing ones are fetched.
- */
-async function downloadEngine(progress: (step: string, pct: number) => void): Promise<Response> {
-  let got = 0;
-  let note = "";
-  let shown = -1;
-  const report = () => {
-    const share = Math.min(1, got / PARTS.gzBytes);
-    const whole = Math.floor(share * 100);
-    if (whole === shown && !note) return;
-    shown = whole;
-    progress(`Downloading the Relate engine: ${(got / 1e6).toFixed(1)} of ${(PARTS.gzBytes / 1e6).toFixed(1)} MB${note}`, 4 + 36 * share);
-  };
+/** This site's copy: nine gzipped parts, a few at a time, each retried on its own (cached once finished). */
+async function fromSite(onBytes: (n: number) => void, onRetry: (attempt: number) => void, outer: AbortSignal): Promise<Response> {
   const parts: Uint8Array[] = new Array(PARTS.urls.length);
   let next = 0;
   const worker = async () => {
-    while (next < PARTS.urls.length) {
+    while (next < PARTS.urls.length && !outer.aborted) {
       const i = next++;
-      parts[i] = await fetchWithRetry(
-        PARTS.urls[i],
-        (n) => {
-          got += n;
-          report();
-        },
-        (attempt) => {
-          note = ` · a part did not arrive, retrying (try ${attempt} of ${ATTEMPTS})`;
-          report();
-          note = "";
-        },
-        PARTS.sha[i],
-      );
+      parts[i] = await fetchWithRetry(PARTS.urls[i], onBytes, onRetry, { sha: PARTS.sha[i], outer });
     }
   };
-  try {
-    await Promise.all(Array.from({ length: Math.min(AT_ONCE, PARTS.urls.length) }, worker));
-  } catch {
-    throw new Error("The connection kept dropping while the Relate engine downloaded. Reload to continue: the parts that already arrived are kept.");
-  }
-  progress("Starting the Relate engine (WebAssembly)", 40);
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, PARTS.urls.length) }, worker));
+  if (outer.aborted) throw new Error("cancelled");
   const joined = new Blob(parts as BlobPart[]).stream().pipeThrough(new DecompressionStream("gzip"));
   return new Response(joined, { headers: { "Content-Type": "application/wasm" } });
+}
+
+/** The same file from the npm package on jsDelivr, accepted only if its SHA-256 matches this build's engine. */
+async function fromMirror(onBytes: (n: number) => void, outer: AbortSignal): Promise<Response> {
+  const bytes = await fetchWithRetry(PARTS.mirror, onBytes, () => undefined, { sha: PARTS.wasmSha, outer, attempts: 3 });
+  return new Response(bytes as BlobPart, { headers: { "Content-Type": "application/wasm" } });
+}
+
+/**
+ * Download the engine. This site's parts start at once; if they are slow (some networks reach
+ * Cloudflare's workers.dev slowly), the CDN copy starts too after a few seconds, and whichever
+ * finishes first is used. The loading screen shows the speed, so a slow network is visible.
+ */
+async function downloadEngine(progress: (step: string, pct: number) => void): Promise<Response> {
+  const t0 = performance.now();
+  let site = 0; // gzipped bytes from this site
+  let mirror = 0; // engine bytes from the CDN (the browser decompresses them)
+  let mirrorOn = false;
+  let note = "";
+  let shown = "";
+  const share = () => Math.min(1, Math.max(site / PARTS.gzBytes, mirror / PARTS.wasmBytes));
+  const report = () => {
+    const f = share();
+    const secs = (performance.now() - t0) / 1000;
+    const rate = secs > 2 ? ` · ${Math.round((Math.max(site, (mirror * PARTS.gzBytes) / PARTS.wasmBytes) / 1024) / secs)} KB/s` : "";
+    const step = `Downloading the Relate engine: ${Math.floor(f * 100)}%${rate}${mirrorOn ? " · also trying a CDN copy" : ""}${note}`;
+    if (step === shown) return;
+    shown = step;
+    progress(step, 4 + 36 * f);
+  };
+  const ticker = setInterval(report, 1000);
+  const siteCtl = new AbortController();
+  const mirrorCtl = new AbortController();
+  const tries: Promise<Response>[] = [
+    fromSite(
+      (n) => {
+        site += n;
+        report();
+      },
+      (attempt) => {
+        note = ` · a part did not arrive, retrying (try ${attempt} of ${ATTEMPTS})`;
+        report();
+        note = "";
+      },
+      siteCtl.signal,
+    ).then((r) => {
+      mirrorCtl.abort();
+      return r;
+    }),
+  ];
+  const mirrorTry = (async () => {
+    await sleep(MIRROR_AFTER_MS, siteCtl.signal);
+    if (siteCtl.signal.aborted || mirrorCtl.signal.aborted || site / PARTS.gzBytes >= MIRROR_IF_BELOW) throw new Error("not needed");
+    mirrorOn = true;
+    report();
+    const r = await fromMirror((n) => {
+      mirror += n;
+      report();
+    }, mirrorCtl.signal);
+    siteCtl.abort();
+    return r;
+  })();
+  tries.push(mirrorTry);
+  try {
+    // The first copy to arrive complete wins; the other is cancelled.
+    return await Promise.any(tries);
+  } catch {
+    throw new Error("The connection kept dropping while the Relate engine downloaded. Reload to continue: the parts that already arrived are kept.");
+  } finally {
+    clearInterval(ticker);
+    progress("Starting the Relate engine (WebAssembly)", 40);
+  }
 }
 
 function startEngine(progress: (step: string, pct: number) => void): Promise<void> {
@@ -207,7 +268,7 @@ function startEngine(progress: (step: string, pct: number) => void): Promise<voi
 
 /** Download and parse the demo graph, retrying a dropped connection. */
 async function downloadGraph(url: string): Promise<GraphFile> {
-  const bytes = await fetchWithRetry(url, () => undefined, () => undefined).catch(() => {
+  const bytes = await fetchWithRetry(url, () => undefined, () => undefined, {}).catch(() => {
     throw new Error("The connection kept dropping while the publication graph downloaded. Reload to try again.");
   });
   return JSON.parse(new TextDecoder().decode(bytes)) as GraphFile;

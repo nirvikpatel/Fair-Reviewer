@@ -113,6 +113,8 @@ Header names are matched loosely (`Paper ID`, `paper_id` and `id` all work), fil
 
 **Where your data goes.** The files are parsed in the browser and never uploaded. Only ORCID iDs and OpenAlex ids are sent, to `api.openalex.org`. Topic matching uses TF-IDF vectors computed in the browser, so no paper text goes to an AI service. The built graph is kept in this browser's IndexedDB so it survives a reload; **Save committee file** downloads it and **Remove my data** deletes it. Ask the graph is the one exception: your question and the facts it looks up are sent to Workers AI (not stored), under a separate system prompt for real committees.
 
+**The engine download.** The first dashboard visit downloads the Relate engine (9.5 MB of WebAssembly, 3.5 MB gzipped) as nine parts that are retried on their own and cached for a year. If this site is slow from your network (some networks reach Cloudflare's workers.dev slowly), the same file is also fetched from the `@relate/relate-wasm` npm package on jsDelivr and used only if its SHA-256 matches this build; no data is sent with it.
+
 **Limits.** 300 papers, 300 reviewers and 400 different people per committee without an OpenAlex key, because each person costs one OpenAlex request and keyless use shares a daily budget per network. A free OpenAlex API key, entered on the page and sent only to OpenAlex, raises the limit to 1,500 people. Each person's publications from the last 8 years are read, up to 200. Ids OpenAlex does not know are listed after the build: unknown reviewers are left out, and conflicts with unknown authors cannot be checked.
 
 ## The problem

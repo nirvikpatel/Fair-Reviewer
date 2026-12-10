@@ -282,6 +282,7 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
                 ["Your committee: publication lookups", "sent from the browser straight to OpenAlex", "ORCID iDs and OpenAlex ids only"],
                 ["Your committee: the built graph", "Relate in the tab, plus this browser's IndexedDB", "No; \"Remove my data\" deletes it"],
                 ["Your committee: expertise matching", "TF-IDF vectors computed in the browser", "No; the demo's neural embeddings are not used for your text"],
+                ["The Relate engine file (public code, no data)", "this site; on a slow connection also jsDelivr, a public CDN, accepted only if its SHA-256 matches this build", "Nothing is sent; the CDN sees your IP address, like any website"],
                 ["Budget counters", "Cloudflare Durable Object", "Keyed hash of the visitor IP and costs only"],
                 ["Source records", "OpenAlex (CC0)", "Public data"],
               ]}
