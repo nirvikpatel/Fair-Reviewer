@@ -8,31 +8,31 @@ const ROWS: { need: string; usual: [Mark, string]; chatbot: [Mark, string]; fair
   {
     need: "Finds links through shared co-authors",
     usual: ["no", "only checks direct links"],
-    chatbot: ["no", "has not seen the records"],
+    chatbot: ["partly", "misses many in big data, and can link the wrong people"],
     fair: ["yes", "follows chains of people"],
   },
   {
     need: "Finds groups who score each other up",
     usual: ["no", "checks pairs, not loops"],
-    chatbot: ["no", "has not seen bids or scores"],
+    chatbot: ["partly", "only if it traces every loop correctly by reading tables"],
     fair: ["yes", "one cycle query"],
   },
   {
     need: "Checks every reviewer against every paper",
     usual: ["partly", "only what people reported"],
-    chatbot: ["no", "cannot promise it is complete"],
-    fair: ["yes", "all pairs, every rule"],
+    chatbot: ["no", "up to 8 minutes and $2.50 for one reviewer"],
+    fair: ["yes", "all pairs, in seconds"],
   },
   {
-    need: "Every answer can be checked",
+    need: "Same answer every time, with proof",
     usual: ["yes", "simple rules"],
-    chatbot: ["no", "no sources to verify"],
+    chatbot: ["no", "answers changed between runs, and there is no proof"],
     fair: ["yes", "the chain of people and papers behind each warning"],
   },
   {
     need: "Confidential reviewing data stays private",
     usual: ["yes", "inside the review system"],
-    chatbot: ["no", "you paste it into a third party"],
+    chatbot: ["no", "all of it goes to the AI provider"],
     fair: ["yes", "everything runs in your browser"],
   },
 ];
@@ -49,8 +49,9 @@ function Cell({ mark, text, compact }: { mark: Mark; text: string; compact?: boo
 }
 
 /**
- * The core argument for judges: the usual conflict check, a general AI chatbot and
- * Fair Reviewer, on the questions a program chair actually has to answer.
+ * The core argument for judges: the usual conflict check, an AI model given all the data, and
+ * Fair Reviewer, on the questions a program chair actually has to answer. The AI column comes
+ * from a real test on 10 Dec 2026 (six models, the same question and rules, scored against the graph).
  */
 export function CompareTable({ compact = false }: { compact?: boolean }) {
   return (
@@ -60,7 +61,7 @@ export function CompareTable({ compact = false }: { compact?: boolean }) {
           <tr>
             <th className="px-4 py-3 font-medium text-muted-foreground" />
             <th className="px-3 py-3 font-medium">{compact ? "Usual check" : "Usual conflict check"}</th>
-            <th className="px-3 py-3 font-medium">{compact ? "AI chatbot" : "General AI chatbot"}</th>
+            <th className="px-3 py-3 font-medium">{compact ? "AI + pasted data" : "AI with the data pasted in"}</th>
             <th className="px-3 py-3 font-semibold">Fair Reviewer</th>
           </tr>
         </thead>
@@ -90,15 +91,15 @@ export function Example({ question, usual, chatbot, fair }: { question: ReactNod
       <div className="mt-1 text-[15px] font-medium">{question}</div>
       <dl className="mt-4 space-y-3 text-[14px] leading-relaxed">
         <div className="flex gap-3">
-          <dt className="w-28 shrink-0 text-muted-foreground">Usual check</dt>
+          <dt className="w-32 shrink-0 text-muted-foreground">Usual check</dt>
           <dd>{usual}</dd>
         </div>
         <div className="flex gap-3">
-          <dt className="w-28 shrink-0 text-muted-foreground">AI chatbot</dt>
+          <dt className="w-32 shrink-0 text-muted-foreground">AI, data pasted in</dt>
           <dd>{chatbot}</dd>
         </div>
         <div className="flex gap-3">
-          <dt className="w-28 shrink-0 font-medium">Fair Reviewer</dt>
+          <dt className="w-32 shrink-0 font-medium">Fair Reviewer</dt>
           <dd>{fair}</dd>
         </div>
       </dl>
@@ -107,36 +108,32 @@ export function Example({ question, usual, chatbot, fair }: { question: ReactNod
 }
 
 /**
- * The two worked examples, on the demo's facts (the ring members are fictional).
- * Numbers match scripts/verify.py and the dashboard.
+ * Two worked examples from the demo conference (real publication records). The AI answers are from
+ * a real test on 10 Dec 2026: the same rules and question, with the data pasted in, scored against
+ * the graph's answer. The graph's answers match scripts/verify.py and the dashboard.
  */
-export function DemoExamples({ roundOneConflicted, roundOneSlots, hiddenSlots, pairs, publications, ringAvg, othersAvg, stacked = false }: {
-  roundOneConflicted: number; roundOneSlots: number; hiddenSlots: number; pairs: number; publications: number; ringAvg: number; othersAvg: number; stacked?: boolean;
-}) {
+export function DemoExamples({ stacked = false }: { stacked?: boolean }) {
   return (
     <div className={cx("grid gap-4", !stacked && "lg:grid-cols-2")}>
       <Example
-        question="Can Rowan Vale review Imara Castell's paper?"
-        usual="Yes. They never wrote a paper together, work at different universities and reported nothing, so every check passes."
-        chatbot="It cannot know. It has never seen this conference's requests, scores or publication records, so it can only guess."
+        question="Which of the 36 papers can Chuan De Zhou review?"
+        usual="34. It only skips the 2 papers by authors he reported, and misses the other 14 conflicts."
+        chatbot="Smaller models said 31 or 26 and missed up to 12 conflicts; one said he wrote a paper he did not. The newest models got it right, after up to 8 minutes and $2.50."
         fair={
           <>
-            <span className="font-medium">No.</span> Both wrote papers with Harlan Moss and Wren Adair (a hidden link), and they are two of four reviewers who gave each other's
-            papers {ringAvg.toFixed(1)} out of 10 while everyone else gave {othersAvg.toFixed(1)}. Each fact links to its proof.
+            <span className="font-medium">20, in about 9 seconds.</span> Each of the 16 blocked papers comes with its reason (co-author, same institution or a hidden link) and
+            the proof.
           </>
         }
       />
       <Example
-        question="Which of the conference's reviewer assignments have a conflict that nobody declared?"
-        usual="None. It only knows the conflicts people reported, and the assignment already skipped those."
-        chatbot={`It would have to read ${publications.toLocaleString("en-US")} papers and check ${pairs.toLocaleString("en-US")} reviewer-paper pairs. It cannot show that it checked them all, and it may answer differently each time.`}
+        question="Which reviewers have a hidden link to an author of S-05?"
+        usual="None. Nobody reported a conflict with these authors, and the two reviewers below never wrote a paper with them."
+        chatbot="A smaller model said none, and claimed one of the authors had no co-authors at all. The data it was given listed 9 co-authorships for that author."
         fair={
           <>
-            <span className="font-medium">
-              {roundOneConflicted} of {roundOneSlots}
-            </span>{" "}
-            reviewer slots have a conflict, plus {hiddenSlots} hidden links. Five graph queries check every reviewer-paper pair in your browser and give the same answer every
-            time. Then it reassigns all of them with no conflicts.
+            <span className="font-medium">Two: Jian Tang and Jiawei Han.</span> Each shares at least 2 co-authors with author Yao Ge, so Fair Reviewer keeps both off S-05
+            and shows the path between them.
           </>
         }
       />

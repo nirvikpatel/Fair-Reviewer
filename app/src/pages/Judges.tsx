@@ -149,28 +149,20 @@ export default function Judges() {
           <section>
             <H2 id="why" kicker="Why a graph, not AI alone">The usual check, a chatbot and Fair Reviewer, side by side</H2>
             <P>
-              The usual check only sees what reviewers declared. A general chatbot has never seen the committee, and pasting the data in sends confidential reviews to a third
-              party without making the answer complete or checkable. In Fair Reviewer the graph decides and the AI only explains: it can call graph tools and nothing else,
-              and every fact it cites is re-checked with Cypher.
+              The usual check only sees what reviewers declared. Pasting the data into an AI is not enough either: in our test on 10 December 2026, six AI models got the same
+              question and rules with the data in front of them. The smaller ones connected the wrong people, missed up to 12 of 16 conflicts or gave no answer; the newest were
+              right but took up to 8 minutes and about $2.50 for one question, and every record went to the AI provider. In Fair Reviewer the graph decides and the AI only
+              explains: it can call graph tools and nothing else, and every fact it cites is re-checked with Cypher.
             </P>
             <div className="mt-6">
               <CompareTable />
             </div>
             <div className="mt-6">
-              <DemoExamples
-                roundOneConflicted={FACTS.roundOneConflicted}
-                roundOneSlots={FACTS.roundOneSlots}
-                hiddenSlots={FACTS.roundOneHidden}
-                pairs={FACTS.pairs}
-                publications={FACTS.publications}
-                ringAvg={FACTS.ringAvg}
-                othersAvg={FACTS.othersAvg}
-                stacked
-              />
+              <DemoExamples stacked />
             </div>
             <P>
-              Try both examples in the dashboard: its home page is Ask the graph, with these comparisons beside the question box. Rowan Vale, Imara Castell, Harlan Moss and Wren
-              Adair are fictional.
+              Try the first question in the dashboard's Ask the graph, and the second on the Conflicts page (search for S-05). A conflict of interest is a relationship, not
+              misconduct.
             </P>
           </section>
 

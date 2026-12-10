@@ -183,22 +183,16 @@ export default function Landing() {
       <Section id="why" eyebrow="Why a graph" title="Why not the usual check, or just ask an AI?" className="border-t">
         <Reveal>
           <p className="-mt-6 mb-8 max-w-2xl text-[17px] leading-relaxed text-muted-foreground">
-            The usual check only sees what reviewers report. An AI chatbot has never seen the conference's data and cannot show its work. The answer needs every
-            reviewer's publication history and the chains of people between them, checked completely and shown with proof. That is what a graph query does.
+            The usual check only sees what reviewers report. Pasting all the records into an AI does not fix it: we asked six AI models the same question with the data in
+            front of them. Across thousands of papers and the chains of co-authors between them, the smaller models connected the wrong people, missed up to 12 of 16 conflicts or
+            gave no answer. The newest, most powerful models got it right, but took up to 8 minutes and about $2.50 for one question about one reviewer. A graph query checks every
+            reviewer against every paper in seconds, gives the same answer every time and shows its proof.
           </p>
           <CompareTable />
         </Reveal>
         <Reveal className="mt-6">
-          <DemoExamples
-            roundOneConflicted={FACTS.roundOneConflicted}
-            roundOneSlots={FACTS.roundOneSlots}
-            hiddenSlots={FACTS.roundOneHidden}
-            pairs={FACTS.pairs}
-            publications={FACTS.publications}
-            ringAvg={FACTS.ringAvg}
-            othersAvg={FACTS.othersAvg}
-          />
-          <p className="mt-4 text-sm text-muted-foreground">Examples from the demo conference. Rowan Vale, Imara Castell, Harlan Moss and Wren Adair are fictional.</p>
+          <DemoExamples />
+          <p className="mt-4 text-sm text-muted-foreground">Examples from the demo conference, on real publication records. AI answers are from our test on 10 December 2026: the same rules and question, with the data pasted in. A conflict of interest is a relationship, not misconduct.</p>
         </Reveal>
       </Section>
 
