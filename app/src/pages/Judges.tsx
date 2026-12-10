@@ -285,7 +285,7 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
           <section>
             <H2 id="ai" kicker="Grounded AI">An assistant that cannot make things up quietly</H2>
             <P>
-              The model (gpt-oss-120b on Workers AI) never sees the graph and never writes Cypher. It can only call seven tools that run in the browser. Every fact a tool returns carries an
+              The model (gpt-oss-120b on Workers AI) never sees the graph and never writes Cypher. It can only call eight tools that run in the browser. Every fact a tool returns carries an
               evidence id with its own Cypher re-check, and the app re-runs that check for each citation in the answer.
             </P>
             <div className="mt-6">

@@ -9,7 +9,7 @@
  */
 import { graph } from "../graph/client";
 import type { BaseData } from "../graph/analysis";
-import { pairKey, policyParams, topicOnly, isBlocked } from "../graph/analysis";
+import { pairKey, policyParams, isBlocked } from "../graph/analysis";
 import { conflictEvidence, pathGraph } from "../graph/evidence";
 import type { Analysis } from "../state/data";
 import type { Policy, Rule } from "../graph/model";
@@ -280,6 +280,85 @@ async function checkConflict(ctx: ToolContext, args: Record<string, unknown>): P
   };
 }
 
+/** Lists go out as one string, so they are never cut down to a few items to fit. */
+const idList = (ids: string[], max = 120) => (ids.length > max ? `${ids.slice(0, max).join(", ")}, and ${ids.length - max} more` : ids.join(", "));
+
+/**
+ * One reviewer against every submission: which papers they can review, which they
+ * cannot and why. Answers "which papers can X review?" completely, with re-checks
+ * that run the rule queries again for every paper in each list.
+ */
+async function reviewerOverview(ctx: ToolContext, args: Record<string, unknown>): Promise<ToolOutput> {
+  const r = argId(args.reviewer_id, "reviewer_id");
+  const p = ctx.base.people.get(r);
+  if (!p) throw new Error(`No reviewer ${r} in the graph; use find_entity first`);
+  const who = p.name || r;
+  if (!p.reviewer) {
+    const own = ctx.base.submissions.filter((s) => s.authors.includes(r)).map((s) => s.id);
+    return {
+      result: {
+        person: personLabel(ctx, r),
+        isReviewer: false,
+        authorOf: own,
+        note: `${who} is not on the program committee, so they review no papers. Say this plainly.`,
+        evidence: ctx.evidence.add(`${who} is not on the program committee`, [r], exists("MATCH (p:Person {id: $r}) WHERE NOT p:Reviewer RETURN count(p) AS n", { r })),
+      },
+      summary: "not a reviewer",
+      touched: [r],
+    };
+  }
+  const total = ctx.base.submissions.length;
+  const conflicted = ctx.base.submissions
+    .map((s) => ({ s: s.id, c: ctx.analysis.conflicts.get(pairKey(r, s.id)) }))
+    .filter((x): x is { s: string; c: NonNullable<typeof x.c> } => Boolean(x.c));
+  const blocked = conflicted.filter((x) => isBlocked(x.c, ctx.policy));
+  const flaggedOnly = conflicted.filter((x) => !isBlocked(x.c, ctx.policy));
+  const clean = ctx.base.submissions.map((s) => s.id).filter((s) => !conflicted.some((x) => x.s === s));
+  const year = ctx.base.conferenceYear;
+  const pol = ctx.policy;
+
+  const cleanEv = clean.length
+    ? ctx.evidence.add(`No conflict rule fires for ${who} and any of these ${clean.length} papers: ${idList(clean)}`, [r, ...clean], async () => {
+        for (const s of clean) {
+          const counts = await ruleCounts(r, s, pol, year);
+          if (Object.values(counts).some((n) => n > 0)) return false;
+        }
+        return true;
+      })
+    : undefined;
+  const describe = (xs: typeof conflicted) => xs.map((x) => `${x.s} (${x.c.rules.map((rule) => RULES[rule].short).join(", ")})`);
+  const rulesHold = (xs: typeof conflicted) => async () => {
+    for (const x of xs) {
+      const counts = await ruleCounts(r, x.s, pol, year);
+      if (!x.c.rules.every((rule) => counts[rule] > 0)) return false;
+    }
+    return true;
+  };
+  const blockedEv = blocked.length
+    ? ctx.evidence.add(`${who} has a conflict that blocks assignment with ${blocked.length} papers: ${idList(describe(blocked), 60)}`, [r, ...blocked.map((x) => x.s)], rulesHold(blocked))
+    : undefined;
+  const flaggedEv = flaggedOnly.length
+    ? ctx.evidence.add(`${who} has a non-blocking flag with ${flaggedOnly.length} papers under the current policy: ${idList(describe(flaggedOnly), 60)}`, [r, ...flaggedOnly.map((x) => x.s)], rulesHold(flaggedOnly))
+    : undefined;
+  const assigned = ctx.analysis.fair.filter((a) => a.reviewers.some((x) => x.id === r)).map((a) => a.submission);
+
+  return {
+    result: {
+      reviewer: personLabel(ctx, r),
+      papersChecked: total,
+      canReview: { count: clean.length, papers: idList(clean), evidence: cleanEv },
+      cannotReview: { count: blocked.length, papersWithRules: idList(describe(blocked), 60), evidence: blockedEv },
+      flaggedButAllowed: flaggedOnly.length ? { count: flaggedOnly.length, papersWithRules: idList(describe(flaggedOnly), 60), evidence: flaggedEv } : undefined,
+      inFairAssignment: assigned.length ? idList(assigned) : "none",
+      note:
+        `These lists cover all ${total} submissions. Give both counts (${clean.length} can be reviewed, ${blocked.length} cannot) ` +
+        "and say the lists are complete; do not present only some papers as the answer.",
+    },
+    summary: `${clean.length} clean, ${blocked.length} blocked of ${total}`,
+    touched: [r, ...conflicted.map((x) => x.s).slice(0, 30)],
+  };
+}
+
 async function connectionPath(ctx: ToolContext, args: Record<string, unknown>): Promise<ToolOutput> {
   const a = argId(args.from_id, "from_id");
   const b = argId(args.to_id, "to_id");
@@ -322,10 +401,13 @@ async function suggestReviewers(ctx: ToolContext, args: Record<string, unknown>)
       }),
     };
   });
-  const naive = topicOnly(ctx.base, s, 6);
-  const excluded = naive
+  // Same definition as the Assignment page: the best-matching reviewers that a blocking conflict keeps off.
+  const blockedAll = ctx.base.reviewers
+    .map((r) => ({ id: r, affinity: ctx.base.affinity.get(pairKey(r, s)) ?? 0 }))
     .filter((n) => isBlocked(ctx.analysis.conflicts.get(pairKey(n.id, s)), ctx.policy))
-    .slice(0, 4)
+    .sort((a, b) => b.affinity - a.affinity);
+  const excluded = blockedAll
+    .slice(0, 6)
     .map((n) => {
       const c = ctx.analysis.conflicts.get(pairKey(n.id, s))!;
       const h = c.hits[0];
@@ -341,7 +423,13 @@ async function suggestReviewers(ctx: ToolContext, args: Record<string, unknown>)
       };
     });
   return {
-    result: { submission: { id: s, title: sub.title }, suggestions, excludedHighMatches: excluded },
+    result: {
+      submission: { id: s, title: sub.title },
+      suggestions,
+      excludedHighMatches: excluded,
+      excludedTotal: blockedAll.length,
+      note: `excludedHighMatches are the ${excluded.length} best-matching of ${blockedAll.length} reviewers kept off ${s}. Mention each of them, or say how many you left out.`,
+    },
     summary: `${suggestions.length} suggested, ${excluded.length} excluded`,
     touched: [s, ...suggestions.map((x) => x.id), ...excluded.map((x) => x.id)],
   };
@@ -447,6 +535,7 @@ export const TOOL_IMPLS: Record<string, (ctx: ToolContext, args: Record<string, 
   find_entity: findEntity,
   next_hops: nextHops,
   check_conflict: checkConflict,
+  reviewer_overview: reviewerOverview,
   connection_path: connectionPath,
   suggest_reviewers: suggestReviewers,
   ring_report: (ctx) => ringReport(ctx),
@@ -457,6 +546,7 @@ export const TOOL_LABELS: Record<string, string> = {
   find_entity: "Find in graph",
   next_hops: "Walk one step",
   check_conflict: "Check conflict rules",
+  reviewer_overview: "One reviewer vs. every paper",
   connection_path: "Shortest connection",
   suggest_reviewers: "Fair reviewer suggestions",
   ring_report: "Ring report",

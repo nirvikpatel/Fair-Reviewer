@@ -19,7 +19,7 @@ const DEMO_SUGGESTIONS = [
   "Is there a collusion ring on the committee? Explain the evidence.",
   "Who should review S-05, and which strong matches were kept off it?",
   "Why can't Teodor Lind review S-33?",
-  "Which round-one reviewers of S-12 had a conflict?",
+  "Which papers can Chuan De Zhou review?",
 ];
 
 /** Questions about the chair's own committee, picked from what the graph actually contains. */

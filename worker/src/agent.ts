@@ -17,6 +17,7 @@ export const TOOL_NAMES = [
   "find_entity",
   "next_hops",
   "check_conflict",
+  "reviewer_overview",
   "connection_path",
   "suggest_reviewers",
   "ring_report",
@@ -78,6 +79,17 @@ export const TOOLS = [
         properties: { reviewer_id: str("Reviewer id."), submission_id: str("Submission id, e.g. S-07.") },
         required: ["reviewer_id", "submission_id"],
       },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "reviewer_overview",
+      description:
+        "One reviewer against every submission: the complete list of papers they can review (no conflict), " +
+        "the papers they cannot review with the rules that block them, and their papers in the fair assignment. " +
+        "Use it for any question about which papers a reviewer can or cannot review.",
+      parameters: { type: "object", properties: { reviewer_id: str("Reviewer id.") }, required: ["reviewer_id"] },
     },
   },
   {
@@ -149,6 +161,7 @@ How to work:
 How to answer:
 - Every factual sentence ends with the evidence ids that support it, exactly as the tools gave them, like [E3] or [E3, E7]. List ids one by one; never write ranges like [E2-E5]. Do not invent evidence ids.
 - If the graph has no evidence for something, say "The graph has no evidence of that." Do not guess.
+- Never present a partial answer as complete. For "which papers can X review?" use reviewer_overview and give both counts. If you checked only some papers or people, name the ones you checked and say the rest were not checked.
 - Conflicts apply only to reviewers. If a tool says a person is an author or not a reviewer, say exactly that instead of "no conflict".
 - Cite the evidence id that states the claim itself, not a nearby fact.
 - A conflict of interest is a relationship, not misconduct. A ring alert is a signal for human review, never proof; do not accuse anyone. Mention when people are synthetic.

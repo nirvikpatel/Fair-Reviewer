@@ -246,7 +246,7 @@ All rules: [`queries/conflicts.cypher`](queries/conflicts.cypher). The ring's su
 
 The assistant is meant to make the graph easier to question, not to replace it. Three design choices keep it honest:
 
-1. **It walks the graph instead of guessing.** The model gets seven tools that run in the browser against the local graph: `find_entity`, `next_hops` (one real step from a node, the "graph-walking cursor" pattern), `check_conflict`, `connection_path`, `suggest_reviewers`, `ring_report` and `paper_overview`. It never writes Cypher and never sees the whole graph, so it can only talk about relationships that exist.
+1. **It walks the graph instead of guessing.** The model gets eight tools that run in the browser against the local graph: `find_entity`, `next_hops` (one real step from a node, the "graph-walking cursor" pattern), `check_conflict`, `reviewer_overview` (one reviewer against every paper, so "which papers can X review?" gets a complete answer), `connection_path`, `suggest_reviewers`, `ring_report` and `paper_overview`. It never writes Cypher and never sees the whole graph, so it can only talk about relationships that exist.
 2. **Every fact has an evidence id, and every id is re-checked.** Each fact a tool returns carries an id like `E7` plus a Cypher re-check. The model must cite ids; after it answers, the app re-runs the re-check for each citation. Confirmed citations turn green, anything else red.
 3. **Everything is recorded.** Each run is written into the graph: the question, every tool call, the nodes each call touched, and the cited evidence. "What did the AI look at before it said that?" is a graph query on the Audit page.
 
