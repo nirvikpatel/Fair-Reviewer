@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "fair-reviewer",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "upload_source_maps": true,
+  "workers_dev": true,
+  "preview_urls": false,
+
+  // The built app (app/dist): pages, the Relate WASM engine and the demo graph.
+  // Only /api/* runs the Worker; everything else is a static asset.
+  "assets": {
+    "directory": "./app/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  "ai": { "binding": "AI" },
+
+  // Global daily AI budget (one SQLite-backed Durable Object).
+  "durable_objects": {
+    "bindings": [{ "name": "BUDGET", "class_name": "BudgetGuard" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BudgetGuard"] }],
+
+  // Per-IP request rates (per Cloudflare location, per minute).
+  "ratelimits": [
+    { "name": "AGENT_LIMITER", "namespace_id": "27001", "simple": { "limit": 20, "period": 60 } },
+    { "name": "LOOKUP_LIMITER", "namespace_id": "27002", "simple": { "limit": 15, "period": 60 } }
+  ],
+
+  "vars": {
+    "AI_ENABLED": "true",
+    "AI_MODEL": "@cf/openai/gpt-oss-120b",
+    "AI_FALLBACK_MODEL": "@cf/zai-org/glm-4.7-flash",
+    "AI_REASONING_EFFORT": "low",
+    // Hard cap on AI spend per UTC day. The code never allows more than 5.
+    "DAILY_BUDGET_USD": "5",
+    // Model calls one visitor (hashed IP) may make per day; one question uses about 2-5.
+    "PER_IP_DAILY_AI_CALLS": "150"
+  },
+  // Optional secrets (wrangler secret put NAME): OPENALEX_API_KEY, IP_SALT
+
+  "observability": { "enabled": true, "head_sampling_rate": 1 }
+}

@@ -1,0 +1,174 @@
+/**
+ * The agent loop. The model runs on Cloudflare Workers AI behind /api/agent;
+ * tools run here, against the graph in this tab.
+ */
+import { EvidenceRegistry, TOOL_IMPLS, type ToolContext } from "./tools";
+import { newId, record } from "../ledger/ledger";
+
+export interface ToolCall {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+}
+export type ChatMessage =
+  | { role: "user"; content: string }
+  | { role: "assistant"; content: string; tool_calls?: ToolCall[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+export interface Step {
+  tool: string;
+  args: Record<string, unknown>;
+  summary: string;
+  ms: number;
+  error?: string;
+  touched: string[];
+}
+
+export interface Citation {
+  ref: string;
+  verified: boolean;
+  text: string;
+  about: string[];
+}
+
+export interface AgentAnswer {
+  text: string;
+  citations: Citation[];
+  model: string;
+  costUsd: number;
+  remainingUsd: number;
+}
+
+export class AgentError extends Error {
+  constructor(public code: string, message: string) {
+    super(message);
+  }
+}
+
+const MAX_ROUNDS = 8;
+const MAX_TOOL_CHARS = 6_500;
+
+async function callModel(messages: ChatMessage[], signal?: AbortSignal) {
+  const res = await fetch("/api/agent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages }),
+    signal,
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body) {
+    throw new AgentError(body?.error?.code || `http-${res.status}`, body?.error?.message || "The AI service is not reachable.");
+  }
+  return body as { message: { content: string; tool_calls: ToolCall[] }; model: string; costUsd: number; remainingUsd: number };
+}
+
+function compact(value: unknown): string {
+  let s = JSON.stringify(value);
+  if (s.length <= MAX_TOOL_CHARS) return s;
+  // Trim long arrays until the result fits, keeping evidence ids intact.
+  const trimmed = JSON.parse(s, (_k, v) => (Array.isArray(v) && v.length > 4 ? v.slice(0, 4) : v));
+  s = JSON.stringify(trimmed);
+  return s.length <= MAX_TOOL_CHARS ? s : s.slice(0, MAX_TOOL_CHARS - 20) + '..."truncated"}';
+}
+
+/** Citation groups like [E3], [E3, E7] or [E2-E5] (any dash). */
+export const CITATION_RE = /\[(E\d+(?:\s*(?:,|[-\u2010-\u2015])\s*E?\d+)*)\]/g;
+
+export function expandCitation(group: string): string[] {
+  const out: string[] = [];
+  for (const part of group.split(",")) {
+    const m = part.trim().match(/^E(\d+)\s*(?:[-\u2010-\u2015]\s*E?(\d+))?$/);
+    if (!m) continue;
+    const a = Number(m[1]);
+    const b = m[2] ? Number(m[2]) : a;
+    for (let i = Math.min(a, b); i <= Math.max(a, b) && i - Math.min(a, b) < 40; i++) out.push(`E${i}`);
+  }
+  return out;
+}
+
+/** A bare evidence id outside brackets, e.g. "(evidence E6)". */
+export const BARE_RE = /(?<![\w[,\-\u2010-\u2015])E\d{1,3}\b(?![\]\w])/g;
+
+export function citedRefs(text: string): string[] {
+  const refs = new Set<string>();
+  for (const m of text.matchAll(CITATION_RE)) for (const r of expandCitation(m[1])) refs.add(r);
+  for (const m of text.replace(CITATION_RE, " ").matchAll(BARE_RE)) refs.add(m[0]);
+  return [...refs];
+}
+
+export async function ask(
+  question: string,
+  history: ChatMessage[],
+  ctx: Omit<ToolContext, "evidence">,
+  evidence: EvidenceRegistry,
+  onStep: (steps: Step[]) => void,
+  signal?: AbortSignal,
+): Promise<{ answer: AgentAnswer; messages: ChatMessage[]; steps: Step[] }> {
+  const messages: ChatMessage[] = [...history, { role: "user", content: question }];
+  const steps: Step[] = [];
+  const toolCtx: ToolContext = { ...ctx, evidence };
+  let cost = 0;
+
+  for (let round = 0; round <= MAX_ROUNDS; round++) {
+    const reply = await callModel(messages, signal);
+    cost += reply.costUsd || 0;
+    const calls = reply.message.tool_calls || [];
+    if (!calls.length || round === MAX_ROUNDS) {
+      const text = (reply.message.content || "").trim() || "I could not find an answer in the graph.";
+      messages.push({ role: "assistant", content: text });
+      const citations: Citation[] = [];
+      for (const ref of citedRefs(text)) {
+        const ev = evidence.items.get(ref);
+        let verified = false;
+        if (ev) {
+          try {
+            verified = await ev.check();
+          } catch {
+            verified = false;
+          }
+        }
+        citations.push({ ref, verified, text: ev?.text || "This evidence id was never returned by a tool.", about: ev?.about || [] });
+      }
+      const answer: AgentAnswer = { text, citations, model: reply.model, costUsd: cost, remainingUsd: reply.remainingUsd };
+      await record({
+        type: "agent",
+        id: newId("RUN"),
+        question,
+        answer: text,
+        model: reply.model,
+        at: new Date().toISOString(),
+        costUsd: Math.round(cost * 1e6) / 1e6,
+        steps: steps.map((s) => ({ tool: s.tool, args: JSON.stringify(s.args), touched: s.touched })),
+        citations: citations.map((c) => ({ ref: c.ref, text: c.text, verified: c.verified, about: c.about })),
+      }).catch(() => undefined);
+      return { answer, messages, steps };
+    }
+
+    messages.push({ role: "assistant", content: reply.message.content || "", tool_calls: calls });
+    for (const call of calls) {
+      const t0 = performance.now();
+      let args: Record<string, unknown> = {};
+      let content: string;
+      const step: Step = { tool: call.function.name, args, summary: "", ms: 0, touched: [] };
+      try {
+        args = JSON.parse(call.function.arguments || "{}");
+        step.args = args;
+        const impl = TOOL_IMPLS[call.function.name];
+        if (!impl) throw new Error(`Unknown tool ${call.function.name}`);
+        const out = await impl(toolCtx, args);
+        step.summary = out.summary;
+        step.touched = out.touched;
+        content = compact(out.result);
+      } catch (err) {
+        step.error = err instanceof Error ? err.message : String(err);
+        step.summary = "error";
+        content = JSON.stringify({ error: step.error });
+      }
+      step.ms = Math.round(performance.now() - t0);
+      steps.push(step);
+      onStep([...steps]);
+      messages.push({ role: "tool", tool_call_id: call.id, content });
+    }
+  }
+  throw new AgentError("rounds", "The assistant took too many steps.");
+}

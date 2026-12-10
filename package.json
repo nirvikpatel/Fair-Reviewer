@@ -1,0 +1,36 @@
+{
+  "name": "fair-reviewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Find hidden reviewer conflicts and collusion rings with a Relate graph that runs in your browser.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --config app/vite.config.ts",
+    "build": "vite build --config app/vite.config.ts",
+    "preview": "wrangler dev",
+    "typecheck": "tsc -p app/tsconfig.json --noEmit && tsc -p worker/tsconfig.json --noEmit",
+    "deploy": "npm run build && wrangler deploy",
+    "data": "python data/build_dataset.py && python data/make_store.py && python scripts/verify.py",
+    "verify": "python scripts/verify.py"
+  },
+  "dependencies": {
+    "@relate/relate-wasm": "1.6.0",
+    "cytoscape": "^3.35.1",
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261208.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/cytoscape": "^3.31.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "wrangler": "^4.172.1"
+  }
+}
