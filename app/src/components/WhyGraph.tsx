@@ -6,20 +6,20 @@ type Mark = "yes" | "no" | "partly";
 
 const ROWS: { need: string; usual: [Mark, string]; chatbot: [Mark, string]; fair: [Mark, string] }[] = [
   {
-    need: "Sees ties through shared co-authors",
-    usual: ["no", "looks one step away"],
+    need: "Finds links through shared co-authors",
+    usual: ["no", "only checks direct links"],
     chatbot: ["no", "has not seen the records"],
-    fair: ["yes", "two-hop graph pattern"],
+    fair: ["yes", "follows chains of people"],
   },
   {
-    need: "Finds rings of reviewers favouring each other",
+    need: "Finds groups who score each other up",
     usual: ["no", "checks pairs, not loops"],
     chatbot: ["no", "has not seen bids or scores"],
     fair: ["yes", "one cycle query"],
   },
   {
     need: "Checks every reviewer against every paper",
-    usual: ["partly", "only what was declared"],
+    usual: ["partly", "only what people reported"],
     chatbot: ["no", "cannot promise it is complete"],
     fair: ["yes", "all pairs, every rule"],
   },
@@ -27,13 +27,13 @@ const ROWS: { need: string; usual: [Mark, string]; chatbot: [Mark, string]; fair
     need: "Every answer can be checked",
     usual: ["yes", "simple rules"],
     chatbot: ["no", "no sources to verify"],
-    fair: ["yes", "path, papers and Cypher for each flag"],
+    fair: ["yes", "the chain of people and papers behind each warning"],
   },
   {
-    need: "Confidential reviewing data stays with the chair",
+    need: "Confidential reviewing data stays private",
     usual: ["yes", "inside the review system"],
     chatbot: ["no", "you paste it into a third party"],
-    fair: ["yes", "the graph runs in your browser"],
+    fair: ["yes", "everything runs in your browser"],
   },
 ];
 
@@ -80,7 +80,7 @@ export function CompareTable({ compact = false }: { compact?: boolean }) {
 }
 
 export const USUAL_CHECK =
-  "Conference systems check the conflicts reviewers declare, plus shared email domains. That is one step away from the author, and it trusts people to remember and to be honest.";
+  "Conference systems check the conflicts reviewers report, plus shared email domains. That only covers direct links, and it trusts people to remember and to be honest.";
 
 /** One worked example: the question, what each approach does with it. */
 export function Example({ question, usual, chatbot, fair }: { question: ReactNode; usual: ReactNode; chatbot: ReactNode; fair: ReactNode }) {
@@ -117,26 +117,26 @@ export function DemoExamples({ roundOneConflicted, roundOneSlots, hiddenSlots, p
     <div className={cx("grid gap-4", !stacked && "lg:grid-cols-2")}>
       <Example
         question="Can Rowan Vale review Imara Castell's paper?"
-        usual="Yes. They never wrote together, work at different institutions and declared nothing, so every direct check passes."
-        chatbot="It cannot know. It has never seen this committee's bids, scores or publication records, so it can only guess or give general advice."
+        usual="Yes. They never wrote a paper together, work at different universities and reported nothing, so every check passes."
+        chatbot="It cannot know. It has never seen this conference's requests, scores or publication records, so it can only guess."
         fair={
           <>
-            <span className="font-medium">No.</span> Both wrote with Harlan Moss and Wren Adair (a hidden tie), and they are two of four reviewers who scored each other's papers{" "}
-            {ringAvg.toFixed(1)} while everyone else gave {othersAvg.toFixed(1)}. Each fact opens its path, the papers and the Cypher.
+            <span className="font-medium">No.</span> Both wrote papers with Harlan Moss and Wren Adair (a hidden link), and they are two of four reviewers who gave each other's
+            papers {ringAvg.toFixed(1)} out of 10 while everyone else gave {othersAvg.toFixed(1)}. Each fact links to its proof.
           </>
         }
       />
       <Example
-        question="Which first-round assignments have a conflict that nobody declared?"
-        usual="None. It only knows the conflicts people declared, and the first round already excluded those."
-        chatbot={`It would have to read ${publications.toLocaleString("en-US")} publications and check ${pairs.toLocaleString("en-US")} reviewer-paper pairs. It cannot show that it checked them all, and its answer may change between runs.`}
+        question="Which of the conference's reviewer assignments have a conflict that nobody declared?"
+        usual="None. It only knows the conflicts people reported, and the assignment already skipped those."
+        chatbot={`It would have to read ${publications.toLocaleString("en-US")} papers and check ${pairs.toLocaleString("en-US")} reviewer-paper pairs. It cannot show that it checked them all, and it may answer differently each time.`}
         fair={
           <>
             <span className="font-medium">
               {roundOneConflicted} of {roundOneSlots}
             </span>{" "}
-            slots have a blocking conflict, plus {hiddenSlots} hidden ties: five Cypher rules over every pair, in your browser, with the same answer every time. Then it reassigns all
-            of them with no conflicts.
+            reviewer slots have a conflict, plus {hiddenSlots} hidden links. Five graph queries check every reviewer-paper pair in your browser and give the same answer every
+            time. Then it reassigns all of them with no conflicts.
           </>
         }
       />

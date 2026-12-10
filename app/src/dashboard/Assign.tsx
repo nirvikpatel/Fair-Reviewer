@@ -33,7 +33,7 @@ function PaperDetail({ id }: { id: string }) {
           {s.synthetic ? (
             <SyntheticBadge label="Fictional paper" />
           ) : base.mode === "demo" ? (
-            <span>Real 2025 paper, used as a stand-in submission</span>
+            <span>A real 2025 paper, used here as a pretend submission</span>
           ) : (
             <span>From your papers.csv</span>
           )}
@@ -49,7 +49,7 @@ function PaperDetail({ id }: { id: string }) {
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border p-4">
-          <div className="text-sm font-medium">Topic matching alone</div>
+          <div className="text-sm font-medium">Expertise matching alone</div>
           <p className="text-[13px] text-muted-foreground">The three closest profiles by text</p>
           <ul className="mt-3 space-y-3">
             {naive.map((n) => {
@@ -125,7 +125,7 @@ function PaperDetail({ id }: { id: string }) {
       )}
 
       {roundOne.length > 0 && (
-        <Disclosure summary={`${base.mode === "own" ? "Your current assignment" : "Round-one reviews"} (${roundOne.length})`}>
+        <Disclosure summary={`${base.mode === "own" ? "Your current assignment" : "Reviews from the usual assignment"} (${roundOne.length})`}>
           <ul className="divide-y">
             {roundOne.map((r) => {
               const c = analysis.conflicts.get(pairKey(r.reviewer, id));
@@ -194,7 +194,7 @@ export default function Assign({ arg }: { arg: string | null }) {
     <div>
       <PageHeader
         title="Assignment"
-        description={`${info.meta.reviewersPerPaper} reviewers per paper, at most ${info.meta.reviewerLoad} papers each. Best topic match first, with every conflict and the ring kept off.`}
+        description={`${info.meta.reviewersPerPaper} reviewers per paper, at most ${info.meta.reviewerLoad} papers each. Best expertise match first, with every conflict and the ring kept off.`}
         actions={
           <>
             <PolicyButton />
@@ -210,13 +210,13 @@ export default function Assign({ arg }: { arg: string | null }) {
               ["Slots with a conflict", b.hardConflicts, f.hardConflicts],
               analysis.rings.length
                 ? ["Ring members on each other's papers", b.ringInternal, f.ringInternal]
-                : ["Slots with a hidden tie", b.softConflicts, f.softConflicts],
-              ["Average topic match", b.avgAffinity.toFixed(3), f.avgAffinity.toFixed(3)],
+                : ["Slots with a hidden link", b.softConflicts, f.softConflicts],
+              ["Average expertise match", b.avgAffinity.toFixed(3), f.avgAffinity.toFixed(3)],
             ]
           : [
               ["Slots with a conflict", null, f.hardConflicts],
               ["Papers short of reviewers", null, f.papersShort],
-              ["Average topic match", null, f.avgAffinity.toFixed(3)],
+              ["Average expertise match", null, f.avgAffinity.toFixed(3)],
             ]
         ).map(([label, x, y]) => (
           <div key={String(label)} className="bg-background px-5 py-4">
@@ -224,7 +224,7 @@ export default function Assign({ arg }: { arg: string | null }) {
             <div className="mt-1 flex items-center gap-2 tabular-nums">
               {x !== null && (
                 <>
-                  <span className="text-muted-foreground" title={base.mode === "own" ? "Your current assignment" : "Round one"}>{x}</span>
+                  <span className="text-muted-foreground" title={base.mode === "own" ? "Your current assignment" : "The usual way"}>{x}</span>
                   <ArrowRight size={14} className="text-muted-foreground" aria-label="now" />
                 </>
               )}

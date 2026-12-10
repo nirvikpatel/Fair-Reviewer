@@ -97,7 +97,7 @@ async function addReviewer(c: Candidate, log: (s: string) => void, embedding: Gr
     }
     return { coauthors: pairs.size, works: works.length, embedded };
   }
-  log("Embedding their publication titles for topic matching (Workers AI)");
+  log("Embedding their publication titles for expertise matching (Workers AI)");
   try {
     const text = `Research by ${c.name}: ${works.slice(0, 20).map((w) => w.title).join("; ")}`.slice(0, 2000);
     const { vectors } = await api<{ vectors: number[][] }>("/api/embed", {
@@ -110,7 +110,7 @@ async function addReviewer(c: Candidate, log: (s: string) => void, embedding: Gr
       embedded = true;
     }
   } catch {
-    /* topic match unavailable; conflicts still work */
+    /* expertise match unavailable; conflicts still work */
   }
   return { coauthors: pairs.size, works: works.length, embedded };
 }
@@ -221,7 +221,7 @@ export function LiveReviewer({ onClose }: { onClose: () => void }) {
             <div className="rounded-lg border bg-subtle px-4 py-3 text-sm">
               <div className="font-medium">{done.c.name} is on the committee</div>
               <div className="mt-0.5 text-muted-foreground">
-                {done.works} publications read · {done.coauthors} co-authors already in the graph{done.embedded ? " · expertise added" : " · topic match unavailable right now"}
+                {done.works} publications read · {done.coauthors} co-authors already in the graph{done.embedded ? " · expertise added" : " · expertise match unavailable right now"}
               </div>
             </div>
             <div className="text-sm font-medium">{mine.length ? `${mine.length} conflict${mine.length > 1 ? "s" : ""} with the submissions` : "No conflicts with any submission"}</div>
@@ -237,7 +237,7 @@ export function LiveReviewer({ onClose }: { onClose: () => void }) {
                 ))}
               </ul>
             )}
-            <p className="text-xs text-muted-foreground">Hidden ties are found through people already in the graph. Live additions stay in this tab until you reload.</p>
+            <p className="text-xs text-muted-foreground">Hidden links are found through people already in the graph. Live additions stay in this tab until you reload.</p>
             <Button onClick={onClose}>Done</Button>
           </div>
         )}

@@ -182,7 +182,7 @@ function useExamples(base: BaseData, analysis: Analysis, suggestions: string[]):
       setEx({
         usual: (
           <>
-            <b className="font-medium text-foreground">{a}</b> and <b className="font-medium text-foreground">{b}</b> never wrote together and declared nothing: the check passes
+            <b className="font-medium text-foreground">{a}</b> and <b className="font-medium text-foreground">{b}</b> never wrote a paper together and reported nothing: the check passes
             them. Yet both wrote with {tie.sharedCoauthors.slice(0, 2).join(" and ")}, and they scored each other's papers 9 or 10.
           </>
         ),
@@ -227,7 +227,7 @@ function WhyPanel({ base, analysis, suggestions, onAsk, disabled }: {
     <div className="space-y-4 lg:sticky lg:top-20">
       <div className="rounded-xl border bg-background p-5">
         <h2 className="text-[15px] font-semibold tracking-tight">Why not the usual conflict check?</h2>
-        <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">It only sees declared conflicts and email domains, one step from the author.</p>
+        <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">It only checks the conflicts reviewers report, plus shared email domains: direct links only.</p>
         {ex && (
           <>
             <p className="mt-3 rounded-lg bg-subtle px-3.5 py-3 text-[13.5px] leading-relaxed text-muted-foreground">
@@ -242,11 +242,11 @@ function WhyPanel({ base, analysis, suggestions, onAsk, disabled }: {
       <div className="rounded-xl border bg-background p-5">
         <h2 className="text-[15px] font-semibold tracking-tight">Why not just ask an AI chatbot?</h2>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-          It has never seen this committee's {pairs} reviewer–paper pairs, bids or {base.counts.works.toLocaleString()} publications, and it cannot show it checked them all.
+          It has never seen this conference's {pairs} reviewer–paper pairs or the {base.counts.works.toLocaleString()} papers behind them, and it cannot show that it checked them all.
         </p>
         <p className="mt-3 rounded-lg bg-subtle px-3.5 py-3 text-[13.5px] leading-relaxed text-muted-foreground">
-          <span className="mr-1 font-mono text-[11px] uppercase tracking-wider">Here</span> the graph checks and the AI only explains. Every fact it cites is re-checked with
-          Cypher: <span className="rounded bg-clean-soft px-1 font-mono text-[11px] font-medium text-clean">E1</span> is green when the graph confirms it.
+          <span className="mr-1 font-mono text-[11px] uppercase tracking-wider">Here</span> the graph does the checking and the AI only explains. Every fact it cites is
+          re-checked against the graph: <span className="rounded bg-clean-soft px-1 font-mono text-[11px] font-medium text-clean">E1</span> is green when the graph confirms it.
         </p>
         {ex?.aiQuestion && (
           <button className="mt-2.5 inline-flex items-start gap-1.5 text-left text-[13px] font-medium underline-offset-4 hover:underline disabled:opacity-50" onClick={() => onAsk(ex.aiQuestion)} disabled={disabled}>

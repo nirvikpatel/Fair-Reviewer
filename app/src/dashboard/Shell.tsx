@@ -11,14 +11,24 @@ import { LINKS } from "../content/facts";
 import { LoadingScreen } from "./LoadingScreen";
 import { DemoGuide, OwnGuide } from "./Guides";
 
-const Overview = lazy(() => import("./Overview"));
+const loadAsk = () => import("./Ask");
+const loadOverview = () => import("./Overview");
+const Overview = lazy(loadOverview);
 const Conflicts = lazy(() => import("./Conflicts"));
 const Assign = lazy(() => import("./Assign"));
 const RingPage = lazy(() => import("./Ring"));
-const Ask = lazy(() => import("./Ask"));
+const Ask = lazy(loadAsk);
 const Query = lazy(() => import("./Query"));
 const Audit = lazy(() => import("./Audit"));
 const Setup = lazy(() => import("./Setup"));
+// Fetch the first page's code while the graph loads, instead of after it.
+let prefetched = false;
+function prefetchPages() {
+  if (prefetched) return;
+  prefetched = true;
+  void loadAsk().catch(() => undefined);
+  void loadOverview().catch(() => undefined);
+}
 
 const MAIN: { page: string; label: string; icon: ReactNode }[] = [
   { page: "home", label: "Ask the graph", icon: <MessageSquare size={16} /> },
@@ -122,6 +132,7 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
   const [guide, setGuide] = useState<Mode | null>(null);
   const [sample, setSample] = useState(0);
 
+  useEffect(prefetchPages, []);
   // /app/setup always shows your own data.
   useEffect(() => {
     if (page === "setup" && mode !== "own") setMode("own");

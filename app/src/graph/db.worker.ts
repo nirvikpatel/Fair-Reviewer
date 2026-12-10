@@ -20,6 +20,36 @@ const dbs = new Map<DbName, RelateDb>();
 let engine: Promise<void> | null = null;
 let broken = false;
 
+/**
+ * Author-to-publication links are the biggest relationship set (about 14,000 in
+ * the demo) and no screen needs them to open, so they load after the graph is
+ * ready, one batch per timer tick: queries from the page run in between.
+ */
+const DEFERRED = new Set(["AUTHORED"]);
+const backlog = new Map<DbName, { db: RelateDb; stmt: string; rows: unknown[][] }[]>();
+
+function drainBacklog() {
+  for (const [name, jobs] of backlog) {
+    const job = jobs[0];
+    if (!job) {
+      backlog.delete(name);
+      continue;
+    }
+    if (dbs.get(name) !== job.db) {
+      backlog.delete(name); // the graph was replaced or dropped meanwhile
+      continue;
+    }
+    try {
+      exec(job.db, job.stmt, { rows: job.rows.splice(0, 1000) });
+    } catch {
+      job.rows.length = 0;
+    }
+    if (!job.rows.length) jobs.shift();
+    setTimeout(drainBacklog, 0);
+    return;
+  }
+}
+
 const REL_SPECS: [string, string, string, string[]][] = [
   ["AUTHORED", "Person", "Work", ["position"]],
   ["COAUTHOR", "Person", "Person", ["count", "firstYear", "lastYear", "works"]],
@@ -71,18 +101,19 @@ async function load(name: DbName, source: { url: string } | { graph: GraphFile }
   const progress = (step: string, pct: number) => post({ type: "progress", id, step, pct });
 
   progress("Starting the Relate engine (WebAssembly)", 4);
+  // Download the graph while the engine compiles, not after.
+  const download =
+    "url" in source
+      ? fetch(source.url).then(async (res) => {
+          if (!res.ok) throw new Error(`Could not download the graph (${res.status}).`);
+          return (await res.json()) as GraphFile;
+        })
+      : Promise.resolve(source.graph);
+  download.catch(() => undefined);
   await startEngine();
   const engineMs = performance.now() - t0;
-
-  let graph: GraphFile;
-  if ("url" in source) {
-    progress("Downloading the publication graph", 14);
-    const res = await fetch(source.url);
-    if (!res.ok) throw new Error(`Could not download the graph (${res.status}).`);
-    graph = (await res.json()) as GraphFile;
-  } else {
-    graph = source.graph;
-  }
+  if ("url" in source) progress("Downloading the publication graph", 14);
+  const graph = await download;
 
   const db = new RelateDb();
   try {
@@ -101,7 +132,9 @@ async function load(name: DbName, source: { url: string } | { graph: GraphFile }
       }
     }
 
-    const totalRels = Math.max(1, REL_SPECS.reduce((n, [t]) => n + (graph.rels[t]?.length || 0), 0));
+    const totalRels = Math.max(1, REL_SPECS.reduce((n, [t]) => n + (DEFERRED.has(t) ? 0 : graph.rels[t]?.length || 0), 0));
+    const later: { db: RelateDb; stmt: string; rows: unknown[][] }[] = [];
+    let deferredCount = 0;
     done = 0;
     for (const [type, start, end, props] of REL_SPECS) {
       const rows = graph.rels[type] || [];
@@ -109,6 +142,11 @@ async function load(name: DbName, source: { url: string } | { graph: GraphFile }
       const stmt =
         `UNWIND $rows AS row MATCH (a:${start} {id: row[0]}) MATCH (b:${end} {id: row[1]}) ` +
         `CREATE (a)-[:${type}${assign ? ` {${assign}}` : ""}]->(b)`;
+      if (DEFERRED.has(type)) {
+        if (rows.length) later.push({ db, stmt, rows: rows.slice() });
+        deferredCount += rows.length;
+        continue;
+      }
       for (let i = 0; i < rows.length; i += batch) {
         exec(db, stmt, { rows: rows.slice(i, i + batch) });
         done += Math.min(batch, rows.length - i);
@@ -145,11 +183,16 @@ async function load(name: DbName, source: { url: string } | { graph: GraphFile }
     const old = dbs.get(name);
     dbs.set(name, db);
     old?.free();
+    if (later.length) {
+      backlog.set(name, later);
+      setTimeout(drainBacklog, 0);
+    }
     progress("Ready", 100);
     return {
       meta: graph.meta,
       nodes: counts.nodes,
-      relationships: rels.rels,
+      // Includes the links still loading in the background.
+      relationships: rels.rels + deferredCount,
       engineVersion: version?.v || "",
       loadMs: Math.round(performance.now() - t0),
       engineMs: Math.round(engineMs),

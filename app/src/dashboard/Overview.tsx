@@ -61,7 +61,7 @@ export default function Overview() {
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Pairs checked" value={(base.reviewers.length * base.submissions.length).toLocaleString()} hint="every reviewer × every paper" />
         <Stat label="Conflicts" value={n.conflicts.toLocaleString()} tone="conflict" hint="block an assignment" />
-        <Stat label="Hidden ties" value={n.hidden.toLocaleString()} tone="tie" hint={`${policy.minShared}+ shared co-authors`} />
+        <Stat label="Hidden links" value={n.hidden.toLocaleString()} tone="tie" hint={`${policy.minShared}+ shared co-authors`} />
         <Stat
           label="Suspected rings"
           value={analysis.rings.length}
@@ -75,24 +75,24 @@ export default function Overview() {
           {hasBaseline ? (
             <>
               <CardHeader
-                title={own ? "Your current assignment vs. Fair Reviewer" : "Round one vs. Fair Reviewer"}
-                description={own ? "From the assigned column of your pairs.csv." : "Round one used topic matching plus declared conflicts, the usual way."}
+                title={own ? "Your current assignment vs. Fair Reviewer" : "The usual way vs. Fair Reviewer"}
+                description={own ? "From the assigned column of your pairs.csv." : "The usual way: match reviewers to papers by topic, and skip only the conflicts reviewers declared."}
               />
               <CardBody className="pt-3">
                 <table className="w-full text-sm">
                   <thead className="table-head border-b">
                     <tr>
                       <th className="!px-0" />
-                      <th className="text-right">{own ? "Current" : "Round one"}</th>
+                      <th className="text-right">{own ? "Current" : "Usual way"}</th>
                       <th className="text-right">Fair Reviewer</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
                     {[
                       ["Slots with a conflict", b.hardConflicts, f.hardConflicts],
-                      ["Slots with a hidden tie", b.softConflicts, f.softConflicts],
+                      ["Slots with a hidden link", b.softConflicts, f.softConflicts],
                       ...(ring ? [["Ring members reviewing each other", b.ringInternal, f.ringInternal]] : []),
-                      ["Average topic match", b.avgAffinity.toFixed(3), f.avgAffinity.toFixed(3)],
+                      ["Average expertise match", b.avgAffinity.toFixed(3), f.avgAffinity.toFixed(3)],
                     ].map(([label, x, y]) => (
                       <tr key={String(label)} className="table-row">
                         <td className="!px-0 text-muted-foreground">{label}</td>
@@ -113,9 +113,9 @@ export default function Overview() {
                     {[
                       ["Reviewer slots filled", f.total],
                       ["Slots with a conflict", f.hardConflicts],
-                      ["Slots with a hidden tie", f.softConflicts],
+                      ["Slots with a hidden link", f.softConflicts],
                       ["Papers still short of reviewers", f.papersShort],
-                      ["Average topic match", f.avgAffinity.toFixed(3)],
+                      ["Average expertise match", f.avgAffinity.toFixed(3)],
                     ].map(([label, y]) => (
                       <tr key={String(label)} className="table-row">
                         <td className="!px-0 text-muted-foreground">{label}</td>
@@ -154,7 +154,7 @@ export default function Overview() {
                 <span className="font-medium text-foreground">Real:</span> people, publications, co-authorship and institutions from OpenAlex, in the field “{info.meta.topic.name}”.
               </p>
               <p>
-                <span className="font-medium text-foreground">Simulated:</span> the conference, bids, round-one scores and declared-conflict lists, which real conferences never
+                <span className="font-medium text-foreground">Simulated:</span> the conference, bids, the first review scores and lists of reported conflicts, which real conferences never
                 publish. The ring is made of fictional people.
               </p>
               <a href="/judges#data" className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline">

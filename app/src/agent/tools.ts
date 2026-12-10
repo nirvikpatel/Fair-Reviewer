@@ -386,7 +386,7 @@ async function suggestReviewers(ctx: ToolContext, args: Record<string, unknown>)
   const suggestions = picks.map((p) => {
     const name = ctx.base.people.get(p.id)?.name || p.id;
     const overlap = ctx.base.topicOverlap.get(pairKey(p.id, s));
-    const text = `${name} has topic match ${p.affinity.toFixed(3)} with ${s} and no blocking conflict under the current policy`;
+    const text = `${name} has expertise match ${p.affinity.toFixed(3)} with ${s} and no blocking conflict under the current policy`;
     return {
       ...personLabel(ctx, p.id),
       topicMatch: Number(p.affinity.toFixed(3)),

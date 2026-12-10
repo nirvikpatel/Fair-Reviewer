@@ -63,10 +63,10 @@ export function PolicyButton() {
           <div className="mt-4 space-y-4">
             <Field label="Co-authored within" value={policy.coauthorYears} min={1} max={8} unit="years" onChange={(v) => set({ coauthorYears: v })} />
             <Field label="Same institution within" value={policy.institutionYears} min={1} max={6} unit="years" onChange={(v) => set({ institutionYears: v })} />
-            <Field label="Hidden tie: shared co-authors" value={policy.minShared} min={1} max={6} unit="or more" onChange={(v) => set({ minShared: v })} />
-            <Field label="Hidden tie: within" value={policy.sharedYears} min={1} max={8} unit="years" onChange={(v) => set({ sharedYears: v })} />
+            <Field label="Hidden link: shared co-authors" value={policy.minShared} min={1} max={6} unit="or more" onChange={(v) => set({ minShared: v })} />
+            <Field label="Hidden link: within" value={policy.sharedYears} min={1} max={8} unit="years" onChange={(v) => set({ sharedYears: v })} />
             <div className="space-y-3 border-t pt-4">
-              <Toggle label="Keep hidden ties off the paper" value={policy.excludeHidden} onChange={(v) => set({ excludeHidden: v })} />
+              <Toggle label="Keep hidden links off the paper" value={policy.excludeHidden} onChange={(v) => set({ excludeHidden: v })} />
               <Toggle label="Keep ring members off each other's papers" value={policy.excludeRing} onChange={(v) => set({ excludeRing: v })} />
             </div>
           </div>

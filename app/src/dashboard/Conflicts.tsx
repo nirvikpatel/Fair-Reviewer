@@ -56,7 +56,7 @@ function ConflictMap({ onPick }: { onPick: (c: Conflict) => void }) {
           )}
         </span>
         <span className="flex gap-3">
-          {[["Conflict", "var(--conflict)"], ["Hidden tie", "var(--tie)"], ["Ring", "var(--loop)"]].map(([l, c]) => (
+          {[["Conflict", "var(--conflict)"], ["Hidden link", "var(--tie)"], ["Ring", "var(--loop)"]].map(([l, c]) => (
             <span key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: c }} />{l}</span>
           ))}
         </span>
@@ -160,7 +160,7 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
               </div>
               <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
                 <input type="checkbox" checked={onlyUndeclared} onChange={(e) => setOnlyUndeclared(e.target.checked)} className="accent-neutral-900" />
-                Only co-author conflicts nobody declared
+                Only co-author conflicts nobody reported
               </label>
             </div>
             {rows.length === 0 ? (
@@ -173,7 +173,7 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
                       <th className="!pl-5">Reviewer</th>
                       <th>Paper</th>
                       <th>Reason</th>
-                      <th className="!pr-5 text-right">Declared</th>
+                      <th className="!pr-5 text-right">Reported</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">

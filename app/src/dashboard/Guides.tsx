@@ -55,8 +55,8 @@ export function DemoGuide({ open, onClose, onUseOwn }: { open: boolean; onClose:
           <li>Their co-authors and institutions</li>
         </Box>
         <Box title="Simulated for the demo" tone="sim">
-          <li>Reviewer bids, the first-round assignment and its scores</li>
-          <li>Declared-conflict lists</li>
+          <li>Bids (which papers reviewers asked for), the first assignment and its review scores</li>
+          <li>The lists of conflicts reviewers reported</li>
           <li>A planted ring of 4 fictional reviewers, marked "Fictional"</li>
         </Box>
       </div>
@@ -65,7 +65,7 @@ export function DemoGuide({ open, onClose, onUseOwn }: { open: boolean; onClose:
         <Step n={1} title="Ask the graph.">Click a suggested question. Every fact in the answer is checked against the graph.</Step>
         <Step n={2} title="Ring alert.">Four reviewers who favoured each other in a loop, and why the usual checks miss them.</Step>
         <Step n={3} title="Conflicts.">Open any row to see the path in the graph, the publications behind it and the Cypher that found it.</Step>
-        <Step n={4} title="Assignment.">Compare topic matching alone with Fair Reviewer's conflict-free pick.</Step>
+        <Step n={4} title="Assignment.">Compare expertise matching alone with Fair Reviewer's conflict-free pick.</Step>
       </ol>
       <p className="mt-5 rounded-lg bg-subtle px-3.5 py-3 text-[13.5px] leading-relaxed text-muted-foreground">
         Have a real committee? Switch to <span className="font-medium text-foreground">Your committee</span> at the top of the dashboard at any time.

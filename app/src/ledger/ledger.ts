@@ -107,16 +107,54 @@ export function onLedgerChange(fn: () => void) {
   };
 }
 
-/** Replay this graph's saved log into it after it loads. */
+const LINK = (from: string, rel: string, list: string) => `WITH ${from}, ${list} AS targets UNWIND targets AS t
+  OPTIONAL MATCH (p:Person {id: t}) OPTIONAL MATCH (s:Submission {id: t})
+  WITH ${from}, coalesce(p, s) AS n WHERE n IS NOT NULL CREATE (${from})-[:${rel}]->(n)`;
+
+/**
+ * Replay this graph's saved log into it after it loads: four batched queries
+ * however long the log is (one query per record made a long log slow to load).
+ */
 export async function initLedger(name: DbName) {
   const db = graph.on(name);
-  for (const rec of saved(name)) {
+  const recs = saved(name);
+  if (!recs.length) return;
+  const decisions = recs.filter((r): r is DecisionRecord => r.type === "decision");
+  const runs = recs.filter((r): r is AgentRunRecord => r.type === "agent");
+  const run = async (cypher: string, params: Record<string, unknown>) => {
     try {
-      await write(rec, db);
+      await db.query(cypher, params);
     } catch {
-      /* skip a record that no longer matches the graph */
+      /* a malformed old record must not stop the dashboard from opening */
     }
+  };
+  if (decisions.length) {
+    await run(
+      `UNWIND $rows AS rec CREATE (x:Decision {id: rec.id, kind: rec.kind, note: rec.note, at: rec.at}) ${LINK("x", "ON", "rec.targets")}`,
+      { rows: decisions.map((d) => ({ id: d.id, kind: d.kind, note: d.note, at: d.at, targets: d.targets || [] })) },
+    );
   }
+  if (!runs.length) return;
+  await run(
+    `UNWIND $rows AS rec CREATE (:AgentRun {id: rec.id, question: rec.question, answer: rec.answer, model: rec.model, at: rec.at,
+       costUsd: rec.costUsd, steps: rec.nSteps, verified: rec.verified, unverified: rec.unverified})`,
+    {
+      rows: runs.map((r) => ({
+        id: r.id, question: r.question, answer: r.answer, model: r.model, at: r.at, costUsd: r.costUsd,
+        nSteps: r.steps.length, verified: r.citations.filter((c) => c.verified).length, unverified: r.citations.filter((c) => !c.verified).length,
+      })),
+    },
+  );
+  await run(
+    `UNWIND $rows AS st MATCH (x:AgentRun {id: st.run})
+     CREATE (x)-[:CALLED {step: st.step}]->(tc:ToolCall {tool: st.tool, args: st.args}) ${LINK("tc", "TOUCHED", "st.targets")}`,
+    { rows: runs.flatMap((r) => r.steps.map((s, i) => ({ run: r.id, step: i + 1, tool: s.tool, args: s.args, targets: s.touched.slice(0, 40) }))) },
+  );
+  await run(
+    `UNWIND $rows AS ci MATCH (x:AgentRun {id: ci.run})
+     CREATE (x)-[:CITED {verified: ci.verified}]->(e:Evidence {ref: ci.ref, text: ci.text}) ${LINK("e", "ABOUT", "ci.targets")}`,
+    { rows: runs.flatMap((r) => r.citations.map((c) => ({ run: r.id, ref: c.ref, text: c.text, verified: c.verified, targets: c.about.slice(0, 20) }))) },
+  );
 }
 
 export async function record(rec: LedgerRecord) {

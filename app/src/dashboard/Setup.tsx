@@ -346,7 +346,7 @@ export default function Setup({ onGuide, sample = 0 }: { onGuide: () => void; sa
               <FileSlot
                 kind="papers"
                 required
-                label="One row per paper. Titles and abstracts are used only in this browser, for topic matching."
+                label="One row per paper. Titles and abstracts are used only in this browser, for expertise matching."
                 hint="paper_id, title, abstract, author_ids"
                 file={files.papers}
                 parsed={parsed.papers}
@@ -384,7 +384,7 @@ export default function Setup({ onGuide, sample = 0 }: { onGuide: () => void; sa
           </Card>
 
           <Card>
-            <CardHeader title={ownReady ? "Settings" : "2. Check the settings"} description="The policy windows (co-authors within 5 years and so on) count back from the conference year. You can change them later in the dashboard." />
+            <CardHeader title={ownReady ? "Settings" : "2. Check the settings"} description="Time limits such as “co-authors in the last 5 years” count back from the conference year. You can change them later in the dashboard." />
             <CardBody className="grid gap-4 pt-4 sm:grid-cols-2">
               <Field label="Committee name">
                 <input className={inputClass} placeholder="For example, ICML 2027 area chairs" maxLength={80} value={settings.name} onChange={(e) => setSettings({ ...settings, name: e.target.value })} />
@@ -464,7 +464,7 @@ export default function Setup({ onGuide, sample = 0 }: { onGuide: () => void; sa
                 <ul className="space-y-1.5 text-[13px] text-muted-foreground">
                   <li><code className="font-mono text-foreground">paper_id</code> your id, used in exports</li>
                   <li><code className="font-mono text-foreground">title</code> required</li>
-                  <li><code className="font-mono text-foreground">abstract</code> optional, improves topic matching</li>
+                  <li><code className="font-mono text-foreground">abstract</code> optional, improves expertise matching</li>
                   <li><code className="font-mono text-foreground">author_ids</code> ORCID iDs or OpenAlex ids, separated by ;</li>
                 </ul>
               </Disclosure>
@@ -481,7 +481,7 @@ export default function Setup({ onGuide, sample = 0 }: { onGuide: () => void; sa
                   <li><code className="font-mono text-foreground">bid</code> eager, willing, low or no (OpenReview's Very High … Very Low also work)</li>
                   <li><code className="font-mono text-foreground">assigned</code> yes if the reviewer is on the paper now</li>
                   <li><code className="font-mono text-foreground">score</code> their review score, if reviews are in</li>
-                  <li><code className="font-mono text-foreground">affinity</code> your system's topic-match score; replaces the built-in one</li>
+                  <li><code className="font-mono text-foreground">affinity</code> your system's expertise-match score; replaces the built-in one</li>
                 </ul>
               </Disclosure>
               <p className="text-[12.5px] text-muted-foreground">Limits: {LIMITS.papers} papers, {LIMITS.reviewers} reviewers, {LIMITS.people} people without a key. Publications from the last 8 years, up to 200 per person.</p>

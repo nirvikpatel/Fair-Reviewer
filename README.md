@@ -8,14 +8,14 @@
 
 **Scope: academic peer review.** Fair Reviewer finds conflicts from who published with whom, using researchers' public publication records in [OpenAlex](https://openalex.org). It fits conferences, journals, grant panels, thesis examiners and research awards, where reviewers and authors are researchers. It does not suit panels whose members rarely publish (hiring, pitch competitions, tenders): OpenAlex has no links between those people.
 
-Program chairs assign thousands of papers to reviewers. Conflict checks today mostly trust what reviewers declare in their profiles, and only look one step away. Fair Reviewer builds a graph of who actually wrote with whom (from real OpenAlex publication records), loads it into [Relate](https://relatedb.ai) running as WebAssembly in the browser, and checks every reviewer against every paper by following the connections: co-authors, shared institutions, two-hop "hidden ties", and cycles of reviewers favouring each other. Every flag comes with the path that proves it.
+Program chairs assign thousands of papers to reviewers. Conflict checks today mostly trust what reviewers declare in their profiles, and only look one step away. Fair Reviewer builds a graph of who actually wrote with whom (from real OpenAlex publication records), loads it into [Relate](https://relatedb.ai) running as WebAssembly in the browser, and checks every reviewer against every paper by following the connections: co-authors, shared institutions, two-hop "hidden links", and cycles of reviewers favouring each other. Every flag comes with the path that proves it.
 
 On the demo conference (36 papers, 76 reviewers, 4,216 real publications):
 
-| | Round one: topic matching + declared conflicts | Fair Reviewer |
+| | The usual way: topic matching + reported conflicts | Fair Reviewer |
 |---|---|---|
 | Reviewer slots with a conflict | **27** of 108 | **0** |
-| Slots with a hidden tie (shared co-authors) | **6** | **0** |
+| Slots with a hidden link (shared co-authors) | **6** | **0** |
 | Ring members reviewing each other | **8** | **0** |
 | Average topic match of assigned reviewers | 0.880 | 0.876 |
 
@@ -34,7 +34,7 @@ Fairness costs almost nothing in expertise: for nearly every paper there is anot
 Two examples from the demo (the people named are fictional):
 
 - **"Can Rowan Vale review Imara Castell's paper?"** The usual check says yes: they never wrote together, work at different institutions and declared nothing. A chatbot cannot know; it has never seen the committee. Fair Reviewer says no: both wrote with Harlan Moss and Wren Adair, and they are two of four reviewers who scored each other's papers 9.4 while everyone else gave 4.0.
-- **"Which first-round assignments have a conflict nobody declared?"** The usual check finds none, because it only knows declarations. A chatbot would have to read 4,216 publications and check 2,736 pairs, and could not show it did. Fair Reviewer finds 27 of 108 slots with a blocking conflict plus 6 hidden ties, the same answer every time, and reassigns them all.
+- **"Which first-round assignments have a conflict nobody declared?"** The usual check finds none, because it only knows declarations. A chatbot would have to read 4,216 publications and check 2,736 pairs, and could not show it did. Fair Reviewer finds 27 of 108 slots with a blocking conflict plus 6 hidden links, the same answer every time, and reassigns them all.
 
 In Fair Reviewer the graph decides and the AI only explains: the assistant can call graph tools and nothing else, and every fact it cites is re-checked with Cypher.
 
@@ -68,7 +68,7 @@ Works in Chrome, Edge, Firefox and Safari. Nothing to install, no login. The das
 2. **[Ring alert](https://fair-reviewer.nirvik.workers.dev/app/ring)**: four reviewers who never wrote together bid on each other's papers and scored them 9.4 on average, while independent reviewers gave the same papers 4.0.
 3. **[Conflicts](https://fair-reviewer.nirvik.workers.dev/app/conflicts)**: open any row to see the path in the graph, the publications behind it and the Cypher that found it.
 4. **[Assignment](https://fair-reviewer.nirvik.workers.dev/app/assign/S-05)**: compare "Topic matching alone" with "Fair Reviewer assigns", and see the strong matches kept off the paper and why.
-5. **[Overview](https://fair-reviewer.nirvik.workers.dev/app/overview)**: the alerts, headline counts and round one vs. Fair Reviewer on one page.
+5. **[Overview](https://fair-reviewer.nirvik.workers.dev/app/overview)**: the alerts, headline counts, and the usual assignment vs. Fair Reviewer, on one page.
 6. **[Cypher console](https://fair-reviewer.nirvik.workers.dev/app/query)**: run any of the app's queries yourself, as a table or a graph.
 7. **[Your committee](https://fair-reviewer.nirvik.workers.dev/app/setup)**: click **Try the sample files**. Eight real 2025 recommender-systems papers and 24 real reviewers become a graph in a few seconds, and every screen above now shows that committee.
 
@@ -132,11 +132,11 @@ The site has three parts: a short landing page (`/`), the dashboard (`/app`) and
 | Dashboard screen | What you see |
 |---|---|
 | **Ask the graph** (home) | The question box, suggested questions and the three most important alerts. The assistant (gpt-oss-120b on Cloudflare Workers AI) can only learn facts through graph tools and must cite them; every citation is re-checked. Beside it: why the usual check and a general chatbot fall short, each with an example you can ask in one click. |
-| **Overview** | "Needs your attention": the ring, the conflicted round-one assignments and the co-author conflicts nobody declared, each one click from its proof. Headline counts and round one vs. Fair Reviewer. |
+| **Overview** | "Needs your attention": the ring, the conflicted assignments made the usual way and the co-author conflicts nobody reported, each one click from its proof. Headline counts and the usual way vs. Fair Reviewer. |
 | **Conflicts** | All 2,736 reviewer-paper pairs checked with five rules. Filter by rule or "nobody declared it", a reviewer-by-paper conflict map, and an evidence panel per conflict: plain sentences, the subgraph, the publications (linked to OpenAlex) and the exact Cypher. A policy panel changes the windows (co-authored within N years, same institution within N years, at least K shared co-authors) and re-runs every rule live. |
 | **Assignment** | Three reviewers per paper, at most four papers per reviewer, best topic match first, no conflicts. For each paper: who topic matching alone would pick (with their conflicts), who Fair Reviewer assigns and why, and the strong matches that were kept off. CSV export of the assignment and of all conflicts. |
 | **Add a real researcher** | Search anyone on OpenAlex, write their real 2019-2026 publications into the graph, embed their profile with Workers AI, and see their conflicts with the 36 papers seconds later. |
-| **Ring alert** | The ring as a graph, plus four independent signals: the score gap, where the members' bids went, hidden ties between members, and every cycle. "Flag for human review" records a decision. |
+| **Ring alert** | The ring as a graph, plus four independent signals: the score gap, where the members' bids went, hidden links between members, and every cycle. "Flag for human review" records a decision. |
 | **Cypher console** | Every query behind the app, editable, with table and graph views, plus a log of every query the app has run. |
 | **Audit log** | Decisions and AI runs, stored in the same graph and linked to the people and papers they touched. Exportable as JSON. The demo and your own committee keep separate logs. |
 | **Your committee** | Upload papers and reviewers as CSV, or try the sample files; see [Use your own committee](#use-your-own-committee). |
@@ -170,7 +170,9 @@ The site has three parts: a short landing page (`/`), the dashboard (`/app`) and
 
 ### Design
 
-Light, neutral and quiet, so the evidence stands out. Colour is used only for meaning: red for a blocking conflict, amber for a hidden tie, violet for the ring, green for confirmed. Built with [shadcn/ui](https://ui.shadcn.com/)'s neutral design tokens on Tailwind CSS v4, the [Geist](https://vercel.com/font) typefaces, [Motion](https://motion.dev/) for small entrance and count-up animations (off when the visitor prefers reduced motion), [Lucide](https://lucide.dev/) icons and [Cytoscape.js](https://js.cytoscape.org/) for the graphs. Every page works at phone width.
+The landing page opens with a five-step animated story (a made-up author, reviewer and two shared co-authors) that shows how a hidden conflict slips past the usual check, and a "peer review in 30 seconds" primer for visitors new to academic publishing. The judges brief has a twelve-term glossary.
+
+Light, neutral and quiet, so the evidence stands out. Colour is used only for meaning: red for a blocking conflict, amber for a hidden link, violet for the ring, green for confirmed. Built with [shadcn/ui](https://ui.shadcn.com/)'s neutral design tokens on Tailwind CSS v4, the [Geist](https://vercel.com/font) typefaces, [Motion](https://motion.dev/) for small entrance and count-up animations (off when the visitor prefers reduced motion), [Lucide](https://lucide.dev/) icons and [Cytoscape.js](https://js.cytoscape.org/) for the graphs. Every page works at phone width.
 
 ## How it uses Relate
 
@@ -179,7 +181,7 @@ Light, neutral and quiet, so the evidence stands out. Colour is used only for me
 | A database inside a browser tab, so confidential reviewing data never leaves the chair's machine | `@relate/relate-wasm` in a dedicated Web Worker | [`app/src/graph/db.worker.ts`](app/src/graph/db.worker.ts) |
 | One portable artifact anyone can open | Single-file `.rl` store written from Python | [`data/make_store.py`](data/make_store.py), [`data/conference.rl`](data/conference.rl) |
 | Conflict rules | Cypher graph patterns with parameters for the policy windows | [`queries/conflicts.cypher`](queries/conflicts.cypher) |
-| Hidden ties | Two-hop patterns with `collect(DISTINCT ...)` and `NOT EXISTS { ... }` subqueries | `conflict-shared-coauthors` |
+| Hidden links | Two-hop patterns with `collect(DISTINCT ...)` and `NOT EXISTS { ... }` subqueries | `conflict-shared-coauthors` |
 | Collusion rings | Quantified path pattern returning to its start: `(a)-[:FAVORED]->{2,6}(a)` | [`queries/rings.cypher`](queries/rings.cypher) |
 | Derived edges | `MERGE` of `FAVORED` edges from bids and reviews when the graph loads | [`queries/derive.cypher`](queries/derive.cypher) |
 | Expertise matching | `vector()` properties, `CREATE VECTOR INDEX`, `SEARCH ... IN (VECTOR INDEX ...)`, `vector.similarity.cosine` | [`queries/matching.cypher`](queries/matching.cypher) |
@@ -220,7 +222,7 @@ RETURN r.id AS reviewer, s.id AS submission, 'COAUTHOR' AS rule, a.id AS author,
 ```
 
 ```cypher
-// Rule D, the hidden tie: never co-authors, but at least $minShared shared co-authors.
+// Rule D, the hidden link: never co-authors, but at least $minShared shared co-authors.
 MATCH (r:Reviewer)-[c1:COAUTHOR]-(m:Person)-[c2:COAUTHOR]-(a:Person)-[:SUBMITTED]->(s:Submission)
 WHERE r <> a AND m <> r AND m <> a
   AND c1.lastYear >= $sharedSince AND c2.lastYear >= $sharedSince
@@ -240,7 +242,7 @@ WHERE ALL(i IN range(0, size(members) - 1)
 RETURN members, [f IN relationships(p) | f.submission] AS papers
 ```
 
-All rules: [`queries/conflicts.cypher`](queries/conflicts.cypher). The ring's supporting signals (score gap, bid focus, hidden ties between members): [`queries/rings.cypher`](queries/rings.cypher).
+All rules: [`queries/conflicts.cypher`](queries/conflicts.cypher). The ring's supporting signals (score gap, bid focus, hidden links between members): [`queries/rings.cypher`](queries/rings.cypher).
 
 ## The AI assistant: grounded by construction
 
@@ -344,7 +346,7 @@ A rebuild makes about 200 OpenAlex list requests (about $0.02, inside the free n
 | Real, from [OpenAlex](https://openalex.org) (CC0) | Synthetic, labelled `synthetic: true` |
 |---|---|
 | 32 recent (2025) papers in the topic "Advanced Graph Neural Networks" (T11273), used as stand-in submissions | The conference, GraphLearn 2027 |
-| Their authors and a 72-person committee drawn from the most active authors in the topic | Reviewer bids, round-one assignment and review scores |
+| Their authors and a 72-person committee drawn from the most active authors in the topic | Reviewer bids (which papers they asked for), the first assignment and its review scores |
 | 4,216 publications (2019-2026) of these people, giving co-authorship, institutions and topics. Author records that are really organisations (for example "Association for Computational Linguistics 2026") are skipped | "Declared conflict" lists (about half of each reviewer's recent co-authors) |
 | | The collusion ring: four fictional reviewers, two fictional shared co-authors, five fictional institutions and four fictional papers |
 
@@ -402,7 +404,7 @@ wrangler.jsonc       Cloudflare config: assets, AI, Durable Object, rate limits,
 - **Name disambiguation.** OpenAlex sometimes merges two people with the same name or splits one person in two. Profiles with more than 1,500 works were kept off the committee for that reason, and every flag links to its publications so a chair can check it.
 - **Affiliations lag.** Same-institution conflicts come from publication affiliations, which can trail a move by a year.
 - **Signals, not verdicts.** A ring alert asks for human review. The planted ring shows the pattern; a real ring may be looser, which is why the app shows four separate signals.
-- **Live-added reviewers** get hidden ties only through people already in the graph.
+- **Live-added reviewers** get hidden links only through people already in the graph.
 - **Your committee needs ids, not names.** ORCID iDs or OpenAlex ids avoid matching the wrong person, at the cost of a little preparation. The built-in topic match for your committee is word-based (TF-IDF), cruder than the demo's neural embeddings; upload your own `affinity` scores for better matching.
 - **Size.** Relate holds the graph in memory; a few hundred thousand nodes is comfortable in a browser tab. A full NeurIPS-scale committee would run from the `.rl` file on a laptop instead.
 - **Live lookups without a key** go straight from the visitor's browser to OpenAlex and use their own free allowance (about 100 searches a day). With `OPENALEX_API_KEY` set, they go through the Worker's cached proxy instead (60 lookups per visitor per day).

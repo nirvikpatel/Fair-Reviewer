@@ -11,7 +11,8 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until the app's code arrives, so a slow connection never sees a blank page. -->
+    <div id="root"><div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font:500 15px/1.4 ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;color:#737373">Fair Reviewer · loading</div></div>
     <noscript>Fair Reviewer needs JavaScript and WebAssembly to run its in-browser graph database.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

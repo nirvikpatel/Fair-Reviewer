@@ -11,7 +11,7 @@ export interface GraphLike {
 }
 
 class GraphClient implements GraphLike {
-  private worker: Worker;
+  private _worker: Worker | null = null;
   private nextId = 1;
   private pending = new Map<number, Pending>();
   /** The graph the dashboard is showing. Page-level queries go here. */
@@ -19,9 +19,15 @@ class GraphClient implements GraphLike {
   /** Every query the app runs, newest first, for the "Cypher behind this page" view. */
   readonly log: { cypher: string; params?: unknown; ms: number; rows: number; at: number; db: DbName }[] = [];
 
-  constructor() {
-    this.worker = new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module", name: "relate" });
-    this.worker.onmessage = (ev: MessageEvent<DbResponse>) => {
+  /** Created on first use, so pages that never touch the graph never start the engine. */
+  private get worker(): Worker {
+    if (!this._worker) this._worker = this.spawn();
+    return this._worker;
+  }
+
+  private spawn(): Worker {
+    const worker = new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module", name: "relate" });
+    worker.onmessage = (ev: MessageEvent<DbResponse>) => {
       const msg = ev.data;
       const p = this.pending.get(msg.id);
       if (!p) return;
@@ -33,10 +39,11 @@ class GraphClient implements GraphLike {
       if (msg.ok) p.resolve(msg.result);
       else p.reject(new Error(msg.error));
     };
-    this.worker.onerror = (ev) => {
+    worker.onerror = (ev) => {
       for (const p of this.pending.values()) p.reject(new Error(ev.message || "The graph engine failed to start."));
       this.pending.clear();
     };
+    return worker;
   }
 
   private send<T>(req: DistributiveOmit<DbRequest, "id">, onProgress?: Pending["onProgress"]): Promise<T> {

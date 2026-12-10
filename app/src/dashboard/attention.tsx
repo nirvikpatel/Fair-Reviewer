@@ -47,7 +47,7 @@ export function attentionItems(base: BaseData, analysis: Analysis, policy: Polic
       to: href("ring"),
       tone: "bg-loop-soft text-loop",
       icon: <Orbit size={17} />,
-      title: `A suspected collusion ring of ${ring.members.length} reviewers`,
+      title: `A suspected collusion ring: ${ring.members.length} reviewers scoring each other up`,
       text: gap.length
         ? `They scored each other's papers ${ringAvg.toFixed(1)} on average; independent reviewers gave ${othersAvg.toFixed(1)}.`
         : "They bid eagerly on each other's papers and scored them 8 or more, in a loop.",
@@ -59,7 +59,7 @@ export function attentionItems(base: BaseData, analysis: Analysis, policy: Polic
       to: href("assign"),
       tone: b.hardConflicts ? "bg-conflict-soft text-conflict" : "bg-clean-soft text-clean",
       icon: <ListChecks size={17} />,
-      title: `${b.hardConflicts} of ${b.total} ${own ? "current" : "round-one"} assignments have a conflict`,
+      title: `${b.hardConflicts} of ${b.total} ${own ? "current reviewer assignments" : "reviewer assignments made the usual way"} have a conflict`,
       text: `Fair Reviewer reassigns all ${base.submissions.length} papers with ${f.hardConflicts} conflicts${own ? "" : " and almost the same expertise"}.`,
     });
   } else {
@@ -69,7 +69,7 @@ export function attentionItems(base: BaseData, analysis: Analysis, policy: Polic
       tone: "bg-clean-soft text-clean",
       icon: <CircleCheck size={17} />,
       title: f.papersShort ? `${plural(f.papersShort, "paper")} still need a reviewer without a conflict` : `A conflict-free assignment is ready for all ${base.submissions.length} papers`,
-      text: `${info.meta.reviewersPerPaper} reviewers per paper, best topic match first, every conflict kept off.`,
+      text: `${info.meta.reviewersPerPaper} reviewers per paper, best expertise match first, every conflict kept off.`,
     });
   }
   out.push({
@@ -77,8 +77,8 @@ export function attentionItems(base: BaseData, analysis: Analysis, policy: Polic
     to: hasDeclared ? href("conflicts", null, { filter: "undeclared" }) : href("conflicts"),
     tone: "bg-tie-soft text-tie",
     icon: <ShieldAlert size={17} />,
-    title: hasDeclared ? `${plural(undeclared, "co-author conflict")} ${undeclared === 1 ? "was" : "were"} never declared` : plural(coauthor, "recent co-author conflict"),
-    text: hasDeclared ? "Reviewers who wrote with an author recently but did not list them." : `Reviewers who wrote a paper with an author in the last ${policy.coauthorYears} years.`,
+    title: hasDeclared ? `${plural(undeclared, "co-author conflict")} nobody reported` : plural(coauthor, "recent co-author conflict"),
+    text: hasDeclared ? "Reviewers who wrote a paper with an author recently but did not report it." : `Reviewers who wrote a paper with an author in the last ${policy.coauthorYears} years.`,
   });
   if (out.length < 3 || own) {
     out.push({
@@ -86,8 +86,8 @@ export function attentionItems(base: BaseData, analysis: Analysis, policy: Polic
       to: href("conflicts"),
       tone: "bg-tie-soft text-tie",
       icon: <GitFork size={17} />,
-      title: `${plural(hidden, "hidden tie")} through shared co-authors`,
-      text: `Reviewer and author have no recent paper together, but both wrote with ${policy.minShared} or more of the same people.`,
+      title: `${plural(hidden, "hidden link")} through shared co-authors`,
+      text: `Reviewer and author did not write together recently, but both wrote papers with ${policy.minShared} or more of the same people.`,
     });
   }
   return out;

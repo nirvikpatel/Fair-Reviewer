@@ -5,7 +5,7 @@ Speak slowly; each block is about 15 to 20 seconds. The screen names below match
 
 ## 0:00 Who it is for (landing page)
 
-Start on the landing page. Let the hero graph draw itself; the pill reads "For academic peer review".
+Start on the landing page. Let the hero story play through its five steps (Maya, Sam, "Usual check: OK", Lee and Kim, the flag); the pill reads "For academic peer review".
 
 > "Fair Reviewer is for academic peer review: conference program chairs, journal editors and grant panels. They assign researchers to review research, and conflict checks mostly trust what reviewers declare. Researchers have documented collusion rings: reviewers who quietly get assigned to each other's papers and score them up."
 
@@ -33,7 +33,7 @@ Point at the score gap, then click **Flag for human review**. Say that the ring 
 
 ## 1:05 Proof for every flag (Conflicts)
 
-Open **Conflicts**, click the **Hidden tie** tab, open a row.
+Open **Conflicts**, click the **Hidden link** tab, open a row.
 
 > "Every flag opens its evidence: plain sentences, the path in the graph, the real publications behind each link, and the exact Cypher that found it. Change the policy, say co-authors within 3 years, and every rule re-runs in the browser."
 

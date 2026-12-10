@@ -10,6 +10,7 @@ import { FACTS, LINKS } from "../content/facts";
 
 const TOC = [
   ["pitch", "Pitch"],
+  ["words", "Words used here"],
   ["problem", "Problem"],
   ["why", "Why a graph, not AI alone"],
   ["use-case", "Who it's for"],
@@ -94,9 +95,9 @@ export default function Judges() {
             </P>
             <div className="mt-6 grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
               {[
-                [FACTS.roundOneConflicted, 0, `conflicted slots, of ${FACTS.roundOneSlots} in round one`],
+                [FACTS.roundOneConflicted, 0, `conflicted reviewer slots of ${FACTS.roundOneSlots}, when assigned the usual way`],
                 [FACTS.roundOneRing, 0, "slots where ring members reviewed each other"],
-                [FACTS.roundOneAffinity.toFixed(3), FACTS.fairAffinity.toFixed(3), "average topic match: fairness costs almost nothing"],
+                [FACTS.roundOneAffinity.toFixed(3), FACTS.fairAffinity.toFixed(3), "average expertise match: fairness costs almost nothing"],
               ].map(([from, to, l]) => (
                 <div key={String(l)} className="bg-background p-5">
                   <div className="flex items-center gap-2 text-2xl font-semibold tracking-tight tabular-nums">
@@ -109,17 +110,39 @@ export default function Judges() {
           </section>
 
           <section>
-            <H2 id="problem" kicker="Problem">Conflict checks trust declarations and look one step away</H2>
+            <H2 id="words" kicker="Words used here">New to peer review? Twelve terms in plain English</H2>
+            <Table
+              head={["Term", "What it means"]}
+              rows={[
+                ["Peer review", "Before a conference or journal publishes a research paper, other researchers read it and score it."],
+                ["Reviewer", "A researcher who reads a paper and scores it. A paper usually gets three."],
+                ["Program chair", "The person who runs reviewing for a conference and decides who reviews which paper."],
+                ["Conflict of interest", "A reason a reviewer might not be neutral about a paper, such as having worked with its author."],
+                ["Co-author", "Someone you wrote a paper with."],
+                ["Reported (declared) conflict", "A conflict the reviewer told the conference about themselves. Today's checks mostly rely on these."],
+                ["Hidden link", "A reviewer and an author never wrote together, but both wrote with the same two or more people."],
+                ["Bid", "Before reviewing, reviewers say which papers they would like to review."],
+                ["Collusion ring", "Reviewers who secretly agree to ask for each other's papers and give them high scores."],
+                ["Expertise match", "How close a reviewer's past papers are to the paper's topic, from 0 to 1."],
+                ["OpenAlex, ORCID iD", "OpenAlex is a free public database of research papers. An ORCID iD is a researcher's unique id number."],
+                ["Graph, Relate, Cypher", "A graph stores people and the links between them. Relate is Neo4j's graph database that runs in the browser; Cypher is its query language."],
+              ]}
+            />
+          </section>
+
+          <section>
+            <H2 id="problem" kicker="Problem">Today's checks trust what people report, and only look at direct links</H2>
             <P>
-              Collusion rings in computer-science peer review are documented: reviewers secretly coordinate to get assigned to each other's papers and review them favourably
-              (<a className="text-foreground underline underline-offset-4" href={LINKS.littman} target="_blank" rel="noreferrer">Littman, CACM 2021</a>). Colluders can game the
-              text-matching step of automated assignment (<a className="text-foreground underline underline-offset-4" href={LINKS.jecmen} target="_blank" rel="noreferrer">Jecmen et al., CMU 2024</a>),
-              and in one bidding dataset undetected colluders reached up to 30% of each other's papers
+              Collusion rings in computer-science peer review are documented: groups of reviewers secretly arrange to review each other's papers and score them up
+              (<a className="text-foreground underline underline-offset-4" href={LINKS.littman} target="_blank" rel="noreferrer">Littman, CACM 2021</a>). People who collude can also
+              trick the automatic matching of reviewers to papers (<a className="text-foreground underline underline-offset-4" href={LINKS.jecmen} target="_blank" rel="noreferrer">Jecmen et al., CMU 2024</a>),
+              and in one study of reviewer bids, undetected colluders got up to 30% of each other's papers
               (<a className="text-foreground underline underline-offset-4" href={LINKS.bidding} target="_blank" rel="noreferrer">arXiv 2402.07860</a>).
             </P>
             <P>
-              Systems such as OpenReview detect conflicts mainly from relations and institution domains that people enter themselves. A chatbot cannot fill the gap: the answer
-              needs the publication history of hundreds of people and chains between them, complete and repeatable. That is a graph query.
+              Systems such as OpenReview, a widely used reviewing platform, find conflicts mainly from relationships and email domains that people enter themselves. A chatbot
+              cannot fill the gap: the answer needs the publication history of hundreds of people and the chains between them, checked completely and the same way every time.
+              That is a graph query.
             </P>
           </section>
 
@@ -172,7 +195,7 @@ export default function Judges() {
               <Flow
                 steps={[
                   { title: "Load the committee", text: "Papers, reviewers and their publication history become one graph." },
-                  { title: "Review the alerts", text: "A ring, conflicted round-one assignments, undeclared co-authors." },
+                  { title: "Review the alerts", text: "A ring, conflicted assignments, co-authors nobody declared." },
                   { title: "Check the proof", text: "Each flag shows the path, the papers and the query." },
                   { title: "Reassign fairly", text: "Best experts with no conflicts; strong matches kept off are listed." },
                   { title: "Record decisions", text: "Exclusions, approvals and flags go to an audit log; CSV for OpenReview." },
@@ -193,8 +216,8 @@ export default function Judges() {
                 ["/app", "Ask the graph (the dashboard home)", "Ask in plain English. The assistant can only use graph tools, and every citation is re-checked: green means the graph confirms it. Beside it: why not the usual check, why not a chatbot."],
                 ["/app/ring", "Ring alert", "Four reviewers who never wrote together scored each other's papers 9.4 while others gave 4.0. One quantified path pattern finds the loop."],
                 ["/app/conflicts", "Conflicts", "All 2,736 reviewer-paper pairs. Open any row for the path, the OpenAlex publications and the Cypher. Change the policy and every rule re-runs."],
-                ["/app/assign/S-05", "Assignment", "Topic matching alone vs. the graph-aware pick, with the strong matches kept off and why. Add a real researcher live from OpenAlex."],
-                ["/app/overview", "Overview", "The alerts, headline counts and round one vs. Fair Reviewer on one page."],
+                ["/app/assign/S-05", "Assignment", "Expertise matching alone vs. the graph-aware pick, with the strong matches kept off and why. Add a real researcher live from OpenAlex."],
+                ["/app/overview", "Overview", "The alerts, headline counts, and the usual assignment vs. Fair Reviewer, on one page."],
                 ["/app/query", "Cypher console", "Run any of the app's queries, as a table or a graph."],
                 ["/app/setup", "Your committee", "Upload papers.csv and reviewers.csv (ORCID iDs or OpenAlex ids), or click Try the sample files: 8 real recommender-systems papers and 24 real reviewers, built into a graph in a few seconds."],
               ].map(([to, title, text]) => (
@@ -235,7 +258,7 @@ export default function Judges() {
             />
             <div className="mt-6">
               <Code
-                caption="queries/conflicts.cypher · hidden tie"
+                caption="queries/conflicts.cypher · hidden link"
                 code={`MATCH (r:Reviewer)-[c1:COAUTHOR]-(m:Person)-[c2:COAUTHOR]-(a:Person)-[:SUBMITTED]->(s:Submission)
 WHERE r <> a AND m <> r AND m <> a
   AND c1.lastYear >= $sharedSince AND c2.lastYear >= $sharedSince
@@ -266,7 +289,7 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
                 ["Your committee: papers.csv, reviewers.csv, pairs.csv", "read and parsed in the browser", "No; titles, abstracts, bids and scores never leave"],
                 ["Your committee: publication lookups", "sent from the browser straight to OpenAlex", "ORCID iDs and OpenAlex ids only"],
                 ["Your committee: the built graph", "Relate in the tab, plus this browser's IndexedDB", "No; \"Remove my data\" deletes it"],
-                ["Your committee: topic matching", "TF-IDF vectors computed in the browser", "No; the demo's neural embeddings are not used for your text"],
+                ["Your committee: expertise matching", "TF-IDF vectors computed in the browser", "No; the demo's neural embeddings are not used for your text"],
                 ["Budget counters", "Cloudflare Durable Object", "Keyed hash of the visitor IP and costs only"],
                 ["Source records", "OpenAlex (CC0)", "Public data"],
               ]}
@@ -275,7 +298,7 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
               <h3 className="font-semibold">Real and simulated</h3>
               <P>
                 Real: {FACTS.publications.toLocaleString()} publications (2019–2026) by {FACTS.researchers.toLocaleString()} researchers in OpenAlex's topic "Advanced Graph Neural Networks", with their
-                co-authors and institutions; 32 real 2025 papers are used as stand-in submissions. Simulated: the conference, bids, round-one scores and declared-conflict lists, which real
+                co-authors and institutions; 32 real 2025 papers are used as pretend submissions. Simulated: the conference, bids, the first review scores and the lists of reported conflicts, which real
                 conferences never publish. The ring is four fictional reviewers, two fictional shared co-authors and fictional institutions; <M>scripts/verify.py</M> fails if a real person
                 ever appears in a ring. A conflict of interest is a relationship, not misconduct.
               </P>
@@ -345,7 +368,7 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
               <li>The demo graph fits a browser tab comfortably; a very large committee would run from the .rl file on a laptop.</li>
               <li>
                 Your committee needs ORCID iDs or OpenAlex ids, not names, and is limited to 400 people without an OpenAlex key (1,500 with one), using each person's last 8 years and up
-                to 200 publications. Its built-in topic matching is word-based; a chair can upload their own scores instead.
+                to 200 publications. Its built-in expertise matching is word-based; a chair can upload their own scores instead.
               </li>
             </ul>
           </section>

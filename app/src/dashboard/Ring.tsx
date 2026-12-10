@@ -32,7 +32,7 @@ export default function RingPage() {
             </p>
             {needs && (
               <p>
-                It needs bids and review scores. Add a <span className="font-medium text-foreground">pairs.csv</span> with the columns bid and score on the{" "}
+                It needs bids (which papers reviewers asked for) and review scores. Add a <span className="font-medium text-foreground">pairs.csv</span> with the columns bid and score on the{" "}
                 <a className="font-medium text-foreground underline underline-offset-4" href={href("setup")}>Your files</a> page, or switch to the demo to see a planted ring.
               </p>
             )}
@@ -53,18 +53,18 @@ export default function RingPage() {
   const longest = ring.cycles[0];
 
   const checks = [
-    { label: "Declared conflicts", ok: declared === 0, text: declared === 0 ? "None of them listed each other." : `${declared} declared.` },
-    { label: "Direct co-authorship", ok: direct === 0, text: direct === 0 ? "No two of them ever wrote a paper together." : `${direct} pairs did.` },
-    { label: "Same institution", ok: insts === ring.members.length, text: `${insts} different institutions.` },
+    { label: "The reported-conflicts check", ok: declared === 0, text: declared === 0 ? "None of them reported each other." : `${declared} reported.` },
+    { label: "The co-author check", ok: direct === 0, text: direct === 0 ? "No two of them ever wrote a paper together." : `${direct} pairs did.` },
+    { label: "The same-university check", ok: insts === ring.members.length, text: `${insts} different universities.` },
     // Only the planted demo ring is known to have copied keywords.
-    ...(ring.synthetic ? [{ label: "Topic matching", ok: true, text: "Their profiles copy each other's keywords, so text matching ranked them first." }] : []),
+    ...(ring.synthetic ? [{ label: "The expertise check", ok: true, text: "Their profiles copy each other's keywords, so text matching ranked them first." }] : []),
   ];
 
   return (
     <div>
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-3">Ring alert {ring.synthetic && <Badge tone="outline">Fictional people, planted for the demo</Badge>}</span>}
-        description={`${ring.members.length} reviewers bid eagerly on each other's papers and scored them highly, in a loop. A ring alert asks for human review; it is not proof.`}
+        description={`${ring.members.length} reviewers asked to review each other's papers and gave them high scores, in a loop. A ring alert asks a human to look; it is not proof.`}
         actions={
           <Button
             variant={flagged ? "outline" : "primary"}
@@ -85,7 +85,7 @@ export default function RingPage() {
           <CardBody>
             {g && <PathGraph data={g} layout="circle" height={400} />}
             <p className="mt-3 text-[13px] text-muted-foreground">
-              Arrows are FAVORED links: an eager bid plus a score of 8 or more on the other person's paper.
+              Each arrow means: this reviewer asked to review the other's paper and gave it 8 or more out of 10.
               {hubs.length > 0 && ` Amber nodes are the ${hubs.length === 1 ? "person" : `${hubs.length} people`} the members share as co-authors.`}
             </p>
           </CardBody>
@@ -124,7 +124,7 @@ export default function RingPage() {
                 ))}
               </ul>
               <p className="mt-4 border-t pt-3 text-sm">
-                Only a query that follows bids, reviews and authorship around a loop sees it: <span className="font-medium">{ring.cycles.length} cycles among {ring.members.length} people</span>.
+                Only a query that follows review requests and scores around a loop sees it: <span className="font-medium">{ring.cycles.length} cycles among {ring.members.length} people</span>.
               </p>
             </CardBody>
           </Card>
@@ -152,7 +152,7 @@ export default function RingPage() {
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Members" description="Where their bids went, and the co-authors they share" />
+          <CardHeader title="Members" description="Bids are the papers a reviewer asked to review. Where theirs went:" />
           <CardBody className="pt-2">
             <table className="w-full text-sm">
               <thead className="table-head border-b">

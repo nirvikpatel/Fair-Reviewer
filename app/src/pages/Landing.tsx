@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { ArrowRight, Check, Database, FileCode2, FlaskConical, Globe, Lock, Network, ShieldCheck, Upload } from "lucide-react";
 import { SiteFooter, SiteHeader } from "../components/SiteChrome";
-import { HeroGraph } from "../components/landing/HeroGraph";
+import { HeroStory } from "../components/landing/HeroStory";
 import { RingLoop } from "../components/landing/RingLoop";
 import { CountUp, Reveal } from "../components/motion";
 import { Code } from "../components/Code";
@@ -31,10 +31,28 @@ function Section({ id, eyebrow, title, children, className }: { id?: string; eye
 export default function Landing() {
   const { start } = useData();
 
-  // Warm up the graph engine in the background, so the dashboard opens instantly.
+  // Warm up the graph engine in the background once the page is idle, so the
+  // dashboard opens instantly. Skipped on slow or data-saving connections, where
+  // it would compete with the page itself; it also starts when a visitor points
+  // at a dashboard link.
   useEffect(() => {
-    const id = window.setTimeout(start, 2500);
-    return () => window.clearTimeout(id);
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData || /(^|-)2g$|^3g$/.test(conn?.effectiveType || "")) return;
+    const idle = (cb: () => void) => {
+      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(cb, { timeout: 6000 });
+      else globalThis.setTimeout(cb, 3000);
+    };
+    const id = window.setTimeout(() => idle(start), 2500);
+    const onIntent = (e: Event) => {
+      if ((e.target as HTMLElement | null)?.closest?.('a[href^="/app"]')) start();
+    };
+    document.addEventListener("pointerover", onIntent);
+    document.addEventListener("focusin", onIntent);
+    return () => {
+      window.clearTimeout(id);
+      document.removeEventListener("pointerover", onIntent);
+      document.removeEventListener("focusin", onIntent);
+    };
   }, [start]);
 
   return (
@@ -63,9 +81,9 @@ export default function Landing() {
             </Reveal>
             <Reveal delay={0.1}>
               <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-                For program chairs, journal editors and grant panels who assign researchers to review research. Fair Reviewer checks every reviewer against every
-                paper by following who actually published with whom, finds the conflicts nobody declared and the collusion rings that hide in loops, and shows the
-                path behind every flag.
+                For the people who run peer review at conferences, journals and research funders. Fair Reviewer checks every reviewer against every paper using
+                who has actually published with whom. It finds conflicts nobody reported and groups who score each other up, and shows the proof behind every
+                warning.
               </p>
             </Reveal>
             <Reveal delay={0.15}>
@@ -78,38 +96,71 @@ export default function Landing() {
                 </LinkButton>
               </div>
               <p className="mt-4 text-sm text-muted-foreground">
-                No sign-up. Uses researchers' public publication records from OpenAlex. Judging the hackathon?{" "}
-                <a href="/judges" className="font-medium text-foreground underline-offset-4 hover:underline">Read the brief</a>.
+                No sign-up.{" "}
+                <a href="/#primer" className="font-medium text-foreground underline-offset-4 hover:underline">New to peer review? The 30-second version</a>
+                {" · "}
+                <a href="/judges" className="font-medium text-foreground underline-offset-4 hover:underline">Brief for judges</a>
               </p>
             </Reveal>
           </div>
           <div className="rounded-2xl border bg-background/70 p-4 shadow-sm backdrop-blur">
-            <HeroGraph />
+            <HeroStory />
           </div>
         </div>
       </section>
 
+      {/* Peer review in 30 seconds, for visitors new to academic publishing */}
+      <section id="primer" className="scroll-mt-20 border-b bg-subtle py-14 md:py-16">
+        <div className="container-page">
+          <Reveal>
+            <div className="mb-2 font-mono text-xs uppercase tracking-wider text-muted-foreground">New to peer review?</div>
+            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">The 30-second version.</h2>
+          </Reveal>
+          <div className="mt-8 grid gap-4 md:grid-cols-4">
+            {[
+              { n: "1", title: "Researchers send papers", text: "A conference or journal receives research papers and must decide which ones to publish." },
+              { n: "2", title: "Experts review them", text: "Other researchers, called reviewers, read each paper and give it a score. Usually three per paper." },
+              { n: "3", title: "Reviewers must be neutral", text: "A reviewer should not judge a friend's or colleague's paper. That is called a conflict of interest." },
+              { n: "4", title: "Today, people self-report", text: "Conferences mostly rely on reviewers to report their own conflicts. Fair Reviewer checks the real record instead." },
+            ].map((x, i) => (
+              <Reveal key={x.n} delay={i * 0.05} className="rounded-xl border bg-background p-5">
+                <div className="flex h-7 w-7 items-center justify-center rounded-full border font-mono text-xs text-muted-foreground">{x.n}</div>
+                <h3 className="mt-4 font-semibold">{x.title}</h3>
+                <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted-foreground">{x.text}</p>
+              </Reveal>
+            ))}
+          </div>
+          <Reveal className="mt-5">
+            <p className="text-[14.5px] leading-relaxed text-muted-foreground">
+              <span className="font-medium text-foreground">Two words you will see here.</span> A <span className="font-medium text-foreground">co-author</span> is someone
+              you wrote a paper with. A <span className="font-medium text-foreground">collusion ring</span> is a group of reviewers who secretly agree to give each other's
+              papers high scores.
+            </p>
+          </Reveal>
+        </div>
+      </section>
+
       {/* Problem */}
-      <Section eyebrow="The problem" title="Today's conflict checks miss the connections that matter.">
+      <Section eyebrow="The problem" title="Today's checks miss the links that matter.">
         <div className="grid gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-3">
           {[
             {
-              title: "They trust declarations",
-              text: "Most systems check what reviewers type into their profiles. People forget, and people who collude don't declare.",
+              title: "They trust people to speak up",
+              text: "Most systems only check the conflicts reviewers report themselves. People forget, and people who cheat stay quiet.",
               stat: `${FACTS.undeclaredCoauthor}`,
-              statLabel: "co-author conflicts in our demo that nobody declared",
+              statLabel: "co-author conflicts in our demo that nobody reported",
             },
             {
-              title: "They look one step away",
-              text: "A reviewer who never wrote with the author, but shares two co-authors with them, passes every direct check.",
+              title: "They only look at direct links",
+              text: "A reviewer who never wrote with the author, but often wrote with the same two people, passes every check.",
               stat: `${FACTS.hiddenTies}`,
-              statLabel: "hidden ties through shared co-authors",
+              statLabel: "hidden links through shared co-authors in our demo",
             },
             {
-              title: "Rings hide in loops",
-              text: "Colluding reviewers bid on each other's papers and score them up. Each link looks normal; the pattern is the loop.",
+              title: "Groups hide in loops",
+              text: "Some reviewers secretly agree to ask for each other's papers and give them high scores. Each step looks normal; only the loop gives them away.",
               stat: `${FACTS.ringAvg} vs ${FACTS.othersAvg.toFixed(1)}`,
-              statLabel: "average score from the ring vs. independent reviewers",
+              statLabel: "average score from the group vs. everyone else (out of 10)",
             },
           ].map((p, i) => (
             <Reveal key={p.title} delay={i * 0.06} className="bg-background p-6 md:p-8">
@@ -132,8 +183,8 @@ export default function Landing() {
       <Section id="why" eyebrow="Why a graph" title="Why not the usual check, or just ask an AI?" className="border-t">
         <Reveal>
           <p className="-mt-6 mb-8 max-w-2xl text-[17px] leading-relaxed text-muted-foreground">
-            The usual check only sees what reviewers declared. A chatbot has never seen the committee and cannot show its work. The answer needs every reviewer's publication
-            history and the chains between people, complete and checkable: a graph query.
+            The usual check only sees what reviewers report. An AI chatbot has never seen the conference's data and cannot show its work. The answer needs every
+            reviewer's publication history and the chains of people between them, checked completely and shown with proof. That is what a graph query does.
           </p>
           <CompareTable />
         </Reveal>
@@ -155,9 +206,9 @@ export default function Landing() {
       <Section id="how" eyebrow="How it works" title="Three steps, all inside your browser." className="border-t bg-subtle">
         <div className="grid gap-6 md:grid-cols-3">
           {[
-            { n: "01", icon: <Globe size={18} />, title: "Build the graph", text: `Papers, reviewers and their real publication records from OpenAlex become one graph of people, papers, institutions and co-authorship links (${FACTS.nodes.toLocaleString("en-US")} nodes in the demo).` },
-            { n: "02", icon: <Network size={18} />, title: "Follow the connections", text: "Each rule is a Cypher graph pattern: recent co-authors, shared institutions, two-hop ties and cycles of favours. Relate runs them locally in milliseconds." },
-            { n: "03", icon: <ShieldCheck size={18} />, title: "Assign with proof", text: "Fair Reviewer picks the best experts without conflicts. Every flag opens its path, the papers behind it and the query that found it." },
+            { n: "01", icon: <Globe size={18} />, title: "Map who knows whom", text: `Every reviewer's and author's published papers, from the public OpenAlex database, become one map of who wrote with whom and who worked where (${FACTS.nodes.toLocaleString("en-US")} people, papers and places in the demo).` },
+            { n: "02", icon: <Network size={18} />, title: "Follow the links", text: "Fair Reviewer checks every reviewer against every paper: wrote together, worked together, share co-authors, or score each other up in a loop. Each check is a short query in the Relate graph database." },
+            { n: "03", icon: <ShieldCheck size={18} />, title: "Assign with proof", text: "It picks the best-suited reviewers who have no conflict. Every warning shows the chain of people behind it and the papers that prove each link." },
           ].map((s, i) => (
             <Reveal key={s.n} delay={i * 0.06} className="rounded-xl border bg-background p-6">
               <div className="flex items-center justify-between text-muted-foreground">
@@ -249,15 +300,16 @@ export default function Landing() {
       <section className="border-t py-20 md:py-28">
         <div className="container-page grid items-center gap-12 md:grid-cols-2 [&>*]:min-w-0">
           <Reveal>
-            <div className="mb-3 font-mono text-xs uppercase tracking-wider text-muted-foreground">The pattern only a graph sees</div>
+            <div className="mb-3 font-mono text-xs uppercase tracking-wider text-muted-foreground">The pattern only a map of links can see</div>
             <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">Four reviewers. No shared papers. One loop.</h2>
             <p className="mt-5 text-[17px] leading-relaxed text-muted-foreground">
-              They work at four different institutions and never wrote together, so every direct check passes. But each one bid eagerly on the next
-              one's paper and scored it 9 or 10. A single Cypher pattern that returns to where it started finds them.
+              They work at four different universities and never wrote a paper together, so every usual check passes. But each one asked to review
+              the next one's paper and gave it 9 or 10 out of 10, all the way around. One graph query that follows the links back to where it started
+              finds the loop.
             </p>
             <div className="mt-6 space-y-3">
               <Code code={RING_QUERY} caption="queries/rings.cypher" />
-              <p className="text-sm text-muted-foreground">The ring in the demo is made of fictional people, planted to show the pattern.</p>
+              <p className="text-sm text-muted-foreground">The four people in the demo's ring are fictional, planted to show the pattern. A ring alert asks a human to look; it is not proof.</p>
             </div>
             <div className="mt-6">
               <LinkButton href="/app/ring" variant="outline">See the ring alert <ArrowRight size={15} /></LinkButton>
@@ -270,11 +322,11 @@ export default function Landing() {
       </section>
 
       {/* Results */}
-      <Section id="results" eyebrow="Results on the demo committee" title="Every conflict out, with almost no loss of expertise." className="border-t bg-subtle">
+      <Section id="results" eyebrow="Results on the demo conference" title="Every conflict removed, and the reviewers are almost as expert." className="border-t bg-subtle">
         <div className="grid gap-6 md:grid-cols-3">
           {[
-            { label: "Reviewer slots with a conflict", from: FACTS.roundOneConflicted, to: 0, note: `of ${FACTS.roundOneSlots} in round one` },
-            { label: "Ring members reviewing each other", from: FACTS.roundOneRing, to: 0, note: "slots in round one" },
+            { label: "Reviewer slots with a conflict", from: FACTS.roundOneConflicted, to: 0, note: `of ${FACTS.roundOneSlots}, when assigned the usual way` },
+            { label: "Ring members reviewing each other", from: FACTS.roundOneRing, to: 0, note: "reviewer slots, when assigned the usual way" },
           ].map((r) => (
             <Reveal key={r.label} className="rounded-xl border bg-background p-6">
               <div className="text-sm text-muted-foreground">{r.label}</div>
@@ -287,30 +339,30 @@ export default function Landing() {
             </Reveal>
           ))}
           <Reveal className="rounded-xl border bg-background p-6">
-            <div className="text-sm text-muted-foreground">Average topic match of assigned reviewers</div>
+            <div className="text-sm text-muted-foreground">Average expertise match of assigned reviewers</div>
             <div className="mt-4 flex items-baseline gap-3">
               <span className="text-2xl font-medium text-muted-foreground">{FACTS.roundOneAffinity.toFixed(3)}</span>
               <ArrowRight size={16} className="text-muted-foreground" />
               <span className="text-5xl font-semibold tracking-tight"><CountUp from={FACTS.roundOneAffinity} to={FACTS.fairAffinity} decimals={3} /></span>
             </div>
-            <div className="mt-2 text-sm text-muted-foreground">for almost every paper there is a clean expert</div>
+            <div className="mt-2 text-sm text-muted-foreground">0 to 1, where 1 is a perfect match; almost every paper has an expert with no conflict</div>
           </Reveal>
         </div>
         <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          Round one was assigned the usual way: topic matching on paper text plus declared conflicts. Fair Reviewer reassigned the same{" "}
+          The usual way: match reviewers to papers by topic, and skip only the conflicts reviewers declared. Fair Reviewer reassigned the same{" "}
           {FACTS.submissions} papers to {FACTS.reviewers} reviewers with every rule and the ring check. Reproduce the numbers with{" "}
           <code className="font-mono text-foreground">python scripts/verify.py</code>.
         </p>
       </Section>
 
       {/* Relate */}
-      <Section id="relate" eyebrow="Built on Relate" title="An embedded graph database, where the data already is." className="border-t">
+      <Section id="relate" eyebrow="Built on Relate" title="A graph database that runs inside your browser." className="border-t">
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: <Database size={18} />, title: "In your browser", text: "Relate runs as WebAssembly in a Web Worker. Confidential reviewing data never leaves the chair's machine." },
-            { icon: <Network size={18} />, title: "Rules as Cypher", text: "Paths, two-hop ties, quantified path patterns for cycles, SHORTEST paths and vector search for expertise." },
-            { icon: <FileCode2 size={18} />, title: "One file", text: "The same graph ships as data/conference.rl. Open it from Python or the CLI, or serve it to your own agent over MCP." },
-            { icon: <Lock size={18} />, title: "AI that cites", text: "The assistant walks the graph with tools and must cite evidence. The app re-checks every citation against the graph." },
+            { icon: <Database size={18} />, title: "In your browser", text: "Relate, Neo4j's embedded graph database, runs inside the web page (as WebAssembly). Confidential reviewing data stays on the organiser's computer." },
+            { icon: <Network size={18} />, title: "Rules as queries", text: "Each check is a short query in Cypher, the graph query language: chains of co-authors, loops of favours, shortest paths and expertise search." },
+            { icon: <FileCode2 size={18} />, title: "One file", text: "The whole map also ships as a single Relate file. Open it from Python or the command line, or let your own AI assistant query it (MCP)." },
+            { icon: <Lock size={18} />, title: "AI that shows its sources", text: "The assistant can only look things up in the graph and must cite what it found. The app re-checks every source before showing it." },
           ].map((f, i) => (
             <Reveal key={f.title} delay={i * 0.05} className="rounded-xl border p-6">
               <div className="text-muted-foreground">{f.icon}</div>
