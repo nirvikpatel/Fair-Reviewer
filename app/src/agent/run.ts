@@ -120,7 +120,17 @@ export async function ask(
     const calls = reply.message.tool_calls || [];
     if (!calls.length || round === MAX_ROUNDS) {
       const raw = reply.message.content || "";
-      const text = raw.trim() || "I could not find an answer in the graph.";
+      // Display text only (the signed turn keeps the raw content). Some models cite with
+      // full-width brackets (【E1】) or put zero-width spaces inside them; show both as [E1].
+      // The UI font has no math signs, so show ≈ ≥ ≤ as plain ASCII.
+      const text = raw
+        .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
+        .replace(/[\u3010\uFF3B\u3014]/g, "[")
+        .replace(/[\u3011\uFF3D\u3015]/g, "]")
+        .replace(/\u2248/g, "~")
+        .replace(/\u2265/g, ">=")
+        .replace(/\u2264/g, "<=")
+        .trim() || "I could not find an answer in the graph.";
       // A turn that still asked for tools cannot be replayed without its results.
       const turn: ChatMessage | null = calls.length ? null : { role: "assistant", content: raw, sig: reply.message.sig };
       if (turn) messages.push(turn);

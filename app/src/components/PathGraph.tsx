@@ -2,19 +2,18 @@ import { useEffect, useRef } from "react";
 import cytoscape, { type Core, type ElementDefinition } from "cytoscape";
 import type { EvidenceGraph, GNode } from "../graph/evidence";
 
-const NODE_COLORS: Record<GNode["kind"], { bg: string; border: string }> = {
-  reviewer: { bg: "#1e1b4b", border: "#818cf8" },
-  author: { bg: "#082f49", border: "#38bdf8" },
-  submission: { bg: "#052e2b", border: "#2dd4bf" },
-  institution: { bg: "#1e293b", border: "#94a3b8" },
-  person: { bg: "#2a1d05", border: "#fbbf24" },
-  work: { bg: "#1f2937", border: "#6b7280" },
-  ring: { bg: "#3b0a3f", border: "#e879f9" },
+const NODE: Record<GNode["kind"], { border: string; fill: string }> = {
+  reviewer: { border: "#171717", fill: "#ffffff" },
+  author: { border: "#2563eb", fill: "#ffffff" },
+  submission: { border: "#171717", fill: "#f5f5f5" },
+  institution: { border: "#a3a3a3", fill: "#fafafa" },
+  person: { border: "#d97706", fill: "#fffbeb" },
+  work: { border: "#d4d4d4", fill: "#ffffff" },
+  ring: { border: "#7c3aed", fill: "#f5f3ff" },
 };
+const EDGE = { conflict: "#dc2626", soft: "#d97706", plain: "#d4d4d4", ring: "#7c3aed", fair: "#16a34a" };
 
-const EDGE_COLORS = { conflict: "#fb7185", soft: "#fbbf24", plain: "#64748b", ring: "#e879f9", fair: "#34d399" };
-
-/** Left-to-right layers by distance from the first node: reads like a chain of evidence. */
+/** Left-to-right layers by distance from the first node, so the graph reads like a chain of evidence. */
 function layered(g: EvidenceGraph, width: number, height: number) {
   const adj = new Map<string, string[]>();
   for (const e of g.edges) {
@@ -33,7 +32,6 @@ function layered(g: EvidenceGraph, width: number, height: number) {
       }
     }
   }
-  // Submissions always sit in the last column.
   const max = Math.max(0, ...depth.values());
   for (const n of g.nodes) if (n.kind === "submission") depth.set(n.id, Math.max(max, depth.get(n.id) || 0));
   const cols = new Map<number, string[]>();
@@ -45,10 +43,7 @@ function layered(g: EvidenceGraph, width: number, height: number) {
   const pos: Record<string, { x: number; y: number }> = {};
   for (const [d, ids] of cols) {
     ids.forEach((id, i) => {
-      pos[id] = {
-        x: ncols === 1 ? width / 2 : 90 + (d * (width - 180)) / (ncols - 1),
-        y: ((i + 1) * height) / (ids.length + 1),
-      };
+      pos[id] = { x: ncols === 1 ? width / 2 : 90 + (d * (width - 180)) / (ncols - 1), y: ((i + 1) * height) / (ids.length + 1) };
     });
   }
   return pos;
@@ -61,7 +56,7 @@ function maxColumn(g: EvidenceGraph): number {
   return Math.max(1, ...cols.values());
 }
 
-/** Ring members (or everything, if there are none) on an outer circle; the rest grouped in the middle. */
+/** Ring members on an outer circle (or everything, if there are none); the rest in the middle. */
 function ringed(g: EvidenceGraph, width: number, height: number) {
   const outer = g.nodes.filter((n) => n.kind === "ring");
   const ring = outer.length >= 2 ? outer : g.nodes;
@@ -83,12 +78,13 @@ function ringed(g: EvidenceGraph, width: number, height: number) {
   return pos;
 }
 
-export function PathGraph({ data, height = 320, layout = "chain", onSelect, edgeLabels = true }: {
+export function PathGraph({ data, height = 320, layout = "chain", onSelect, edgeLabels = true, legend = true }: {
   data: EvidenceGraph;
   height?: number;
   layout?: "chain" | "circle";
   onSelect?: (id: string) => void;
   edgeLabels?: boolean;
+  legend?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const cy = useRef<Core | null>(null);
@@ -101,73 +97,77 @@ export function PathGraph({ data, height = 320, layout = "chain", onSelect, edge
         data: {
           id: n.id,
           label: n.sub ? `${n.label}\n${n.sub}` : n.label,
-          bg: NODE_COLORS[n.kind].bg,
-          border: NODE_COLORS[n.kind].border,
+          fill: NODE[n.kind].fill,
+          border: NODE[n.kind].border,
           dashed: n.synthetic ? "dashed" : "solid",
         },
       })),
       ...data.edges.map((e) => ({
-        data: { id: e.id, source: e.source, target: e.target, label: e.label, color: EDGE_COLORS[e.kind], style: e.kind === "soft" ? "dashed" : "solid", arrow: e.kind === "ring" ? "triangle" : "none" },
+        data: {
+          id: e.id, source: e.source, target: e.target, label: e.label, color: EDGE[e.kind],
+          style: e.kind === "soft" ? "dashed" : "solid", arrow: e.kind === "ring" ? "triangle" : "none",
+          width: e.kind === "plain" ? 1.25 : 1.75,
+        },
       })),
     ];
-    // Lay out on a canvas big enough for the nodes, then let fit() zoom to the container.
     const W = Math.max(width, 680);
-    const tallest = layout === "chain" ? maxColumn(data) : 0;
-    const H = Math.max(height, layout === "chain" ? tallest * 60 + 40 : 420);
+    const H = Math.max(height, layout === "chain" ? maxColumn(data) * 60 + 40 : 420);
     const positions = layout === "chain" ? layered(data, W, H) : ringed(data, W, H);
     const instance = cytoscape({
       container: ref.current,
       elements,
       minZoom: 0.3,
-      maxZoom: 2.2,
+      maxZoom: 2,
       boxSelectionEnabled: false,
+      autoungrabify: false,
       layout: { name: "preset", positions, padding: 24 },
       style: [
         {
           selector: "node",
           style: {
             shape: "round-rectangle",
-            width: 150,
-            height: 46,
-            "background-color": "data(bg)",
+            width: 148,
+            height: 44,
+            "background-color": "data(fill)",
             "border-color": "data(border)",
-            "border-width": 1.5,
+            "border-width": 1.25,
             "border-style": "data(dashed)" as never,
             label: "data(label)",
-            color: "#e2e8f0",
+            color: "#171717",
             "font-size": 11,
-            "font-family": "Inter, ui-sans-serif, system-ui, sans-serif",
+            "font-family": "Geist Variable, ui-sans-serif, system-ui, sans-serif",
             "text-wrap": "wrap",
-            "text-max-width": "140px",
+            "text-max-width": "136px",
             "text-valign": "center",
             "text-halign": "center",
-            "line-height": 1.25,
+            "line-height": 1.3,
           },
         },
         {
           selector: "edge",
           style: {
-            width: 2,
+            width: "data(width)" as never,
             "line-color": "data(color)",
             "line-style": "data(style)" as never,
             "curve-style": "bezier",
             "target-arrow-shape": "data(arrow)" as never,
             "target-arrow-color": "data(color)",
+            "arrow-scale": 0.9,
             label: edgeLabels ? "data(label)" : "",
             "font-size": 9.5,
-            color: "#cbd5e1",
-            "text-background-color": "#0b1120",
-            "text-background-opacity": 0.92,
-            "text-background-padding": "3px",
-            "text-background-shape": "roundrectangle",
+            color: "#525252",
+            "font-family": "Geist Variable, ui-sans-serif, system-ui, sans-serif",
+            "text-background-color": "#ffffff",
+            "text-background-opacity": 1,
+            "text-background-padding": "2px",
             "text-rotation": "autorotate",
           },
         },
-        { selector: "node:selected", style: { "border-width": 3, "border-color": "#ffffff" } },
+        { selector: "node:selected", style: { "border-width": 2.5 } },
       ],
     });
     instance.on("tap", "node", (ev) => onSelect?.(ev.target.id()));
-    instance.fit(undefined, 24);
+    instance.fit(undefined, 20);
     cy.current = instance;
     return () => {
       instance.destroy();
@@ -176,32 +176,31 @@ export function PathGraph({ data, height = 320, layout = "chain", onSelect, edge
   }, [data, height, layout, onSelect, edgeLabels]);
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-white/[0.07] bg-ink-950/60 dots-bg">
-      <div ref={ref} style={{ height }} role="img" aria-label="Evidence graph" />
-      <Legend />
+    <div className="relative overflow-hidden rounded-lg border bg-background dot-bg">
+      <div ref={ref} style={{ height }} role="img" aria-label="Graph of the evidence" />
+      {legend && <Legend />}
     </div>
   );
 }
 
 function Legend() {
   const items: [string, string][] = [
-    ["Reviewer", NODE_COLORS.reviewer.border],
-    ["Author", NODE_COLORS.author.border],
-    ["Submission", NODE_COLORS.submission.border],
-    ["Co-author", NODE_COLORS.person.border],
-    ["Institution", NODE_COLORS.institution.border],
-    ["Ring member", NODE_COLORS.ring.border],
+    ["Reviewer", NODE.reviewer.border],
+    ["Author", NODE.author.border],
+    ["Shared co-author", NODE.person.border],
+    ["Institution", NODE.institution.border],
+    ["Ring member", NODE.ring.border],
   ];
   return (
-    <div className="pointer-events-none absolute bottom-2 left-2 flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-ink-950/80 px-2 py-1 text-[10px] text-slate-400">
+    <div className="pointer-events-none absolute bottom-2 left-2 flex flex-wrap gap-x-3 gap-y-1 rounded-md border bg-background/90 px-2 py-1 text-[11px] text-muted-foreground">
       {items.map(([l, c]) => (
         <span key={l} className="flex items-center gap-1">
-          <span className="inline-block h-2 w-2 rounded-sm" style={{ background: c }} />
+          <span className="inline-block h-2 w-2 rounded-sm border" style={{ borderColor: c }} />
           {l}
         </span>
       ))}
       <span className="flex items-center gap-1">
-        <span className="inline-block h-2 w-3 rounded-sm border border-dashed border-slate-400" /> synthetic
+        <span className="inline-block h-2 w-3 rounded-sm border border-dashed border-muted-foreground" /> fictional
       </span>
     </div>
   );

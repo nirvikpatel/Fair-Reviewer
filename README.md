@@ -2,13 +2,13 @@
 
 **Find hidden reviewer conflicts and collusion rings before the reviews go out, with a Relate graph that runs in your browser.**
 
-[**Live demo: fair-reviewer.nirvik.workers.dev**](https://fair-reviewer.nirvik.workers.dev) · built for the [Relate by Neo4j Hackathon](https://relate.devpost.com/) · Apache-2.0
+[**Live demo: fair-reviewer.nirvik.workers.dev**](https://fair-reviewer.nirvik.workers.dev) · [Dashboard](https://fair-reviewer.nirvik.workers.dev/app) · [Brief for judges](https://fair-reviewer.nirvik.workers.dev/judges) · built for the [Relate by Neo4j Hackathon](https://relate.devpost.com/) · Apache-2.0
 
-![Fair Reviewer overview](docs/img/overview.png)
+![Fair Reviewer dashboard](docs/img/overview.png)
 
 Program chairs assign thousands of papers to reviewers. Conflict checks today mostly trust what reviewers declare in their profiles, and only look one step away. Fair Reviewer builds a graph of who actually wrote with whom (from real OpenAlex publication records), loads it into [Relate](https://relatedb.ai) running as WebAssembly in the browser, and checks every reviewer against every paper by following the connections: co-authors, shared institutions, two-hop "hidden ties", and cycles of reviewers favouring each other. Every flag comes with the path that proves it.
 
-On the demo conference (36 papers, 76 reviewers, 4,266 real publications):
+On the demo conference (36 papers, 76 reviewers, 4,216 real publications):
 
 | | Round one: topic matching + declared conflicts | Fair Reviewer |
 |---|---|---|
@@ -42,12 +42,16 @@ Fairness costs almost nothing in expertise: for nearly every paper there is anot
 
 ## Try it in 60 seconds
 
-1. Open **[fair-reviewer.nirvik.workers.dev](https://fair-reviewer.nirvik.workers.dev)** in Chrome, Edge, Firefox or Safari. The graph (7,228 nodes, 23,269 relationships) loads into Relate in about two seconds. Nothing to install, no login.
-2. Click **See the ring alert**: four reviewers who never wrote together bid on each other's papers and scored them 9.4 on average, while independent reviewers gave the same papers 4.0.
-3. Open **Conflicts**, pick any row, and see the path in the graph and the publications behind it.
-4. Open **Fair assignment** and compare "Topic matching alone would pick" with "Fair Reviewer assigns".
-5. Open **Ask the graph** and click a suggested question. Green citation chips are facts the app re-checked against the graph with Cypher.
-6. Open **Cypher console** and run any of the app's queries yourself.
+Works in Chrome, Edge, Firefox and Safari. Nothing to install, no login.
+
+1. Open the **[landing page](https://fair-reviewer.nirvik.workers.dev)** and click **Open the dashboard**. The graph (7,174 nodes, 23,097 relationships) loads into Relate in your tab in about two seconds.
+2. **[Ring alert](https://fair-reviewer.nirvik.workers.dev/app/ring)**: four reviewers who never wrote together bid on each other's papers and scored them 9.4 on average, while independent reviewers gave the same papers 4.0.
+3. **[Conflicts](https://fair-reviewer.nirvik.workers.dev/app/conflicts)**: open any row to see the path in the graph, the publications behind it and the Cypher that found it.
+4. **[Assignment](https://fair-reviewer.nirvik.workers.dev/app/assign/S-05)**: compare "Topic matching alone" with "Fair Reviewer assigns", and see the strong matches kept off the paper and why.
+5. **[Ask the graph](https://fair-reviewer.nirvik.workers.dev/app/ask)**: click a suggested question. Green citation chips are facts the app re-checked against the graph with Cypher.
+6. **[Cypher console](https://fair-reviewer.nirvik.workers.dev/app/query)**: run any of the app's queries yourself, as a table or a graph.
+
+The **[brief for judges](https://fair-reviewer.nirvik.workers.dev/judges)** covers the pitch, the use case, how it uses Relate, where data lives and how it is secured, with diagrams.
 
 Prefer the terminal? The same graph ships as one Relate file:
 
@@ -57,13 +61,13 @@ python scripts/verify.py        # runs the app's queries against data/conference
 ```
 
 ```text
-graph: 76 reviewers, 36 submissions, 4266 real publications, 1967 real researchers
+graph: 76 reviewers, 36 submissions, 4216 real publications, 1963 real researchers
   conflict-author                 16 rows,   16 reviewer-paper pairs
   conflict-coauthor              124 rows,   87 reviewer-paper pairs
   conflict-institution           761 rows,  425 reviewer-paper pairs
-  conflict-shared-coauthors      657 rows,  406 reviewer-paper pairs
+  conflict-shared-coauthors      624 rows,  385 reviewer-paper pairs
   conflict-declared               70 rows,   50 reviewer-paper pairs
-conflicted reviewer-paper pairs: 726; not in any declared list: 676
+conflicted reviewer-paper pairs: 709; not in any declared list: 659
 round-one assignments (topic matching + declared conflicts): 108; with a conflict the declarations missed: 33 (19 direct, 14 hidden ties only)
 cycles of FAVORED edges: 7; rings (cycles merged by shared members): 1
   ring of 4: Rowan Vale -> Imara Castell -> Teodor Lind -> Sana Okoro -> Rowan Vale (papers S-34, S-35, S-36, S-33)
@@ -84,11 +88,13 @@ None of this can be answered by asking a chatbot: it means reading the publicati
 
 ## What it does
 
-| Screen | What you see |
+The site has three parts: a short landing page (`/`), the dashboard (`/app`) and a brief for judges (`/judges`).
+
+| Dashboard screen | What you see |
 |---|---|
-| **Overview** | Round one vs. Fair Reviewer, the ring at a glance, and a five-step tour. |
+| **Overview** | "Needs your attention": the ring, the conflicted round-one assignments and the co-author conflicts nobody declared, each one click from its proof. Headline counts and round one vs. Fair Reviewer. |
 | **Conflicts** | All 2,736 reviewer-paper pairs checked with five rules. Filter by rule or "nobody declared it", a reviewer-by-paper conflict map, and an evidence panel per conflict: plain sentences, the subgraph, the publications (linked to OpenAlex) and the exact Cypher. A policy panel changes the windows (co-authored within N years, same institution within N years, at least K shared co-authors) and re-runs every rule live. |
-| **Fair assignment** | Three reviewers per paper, at most four papers per reviewer, best topic match first, no conflicts. For each paper: who topic matching alone would pick (with their conflicts), who Fair Reviewer assigns and why, and the strong matches that were kept off. CSV export of the assignment and of all conflicts. |
+| **Assignment** | Three reviewers per paper, at most four papers per reviewer, best topic match first, no conflicts. For each paper: who topic matching alone would pick (with their conflicts), who Fair Reviewer assigns and why, and the strong matches that were kept off. CSV export of the assignment and of all conflicts. |
 | **Add a real researcher** | Search anyone on OpenAlex, write their real 2019-2026 publications into the graph, embed their profile with Workers AI, and see their conflicts with the 36 papers seconds later. |
 | **Ring alert** | The ring as a graph, plus four independent signals: the score gap, where the members' bids went, hidden ties between members, and every cycle. "Flag for human review" records a decision. |
 | **Ask the graph** | An AI assistant (gpt-oss-120b on Cloudflare Workers AI) that can only learn facts through graph tools and must cite them; every citation is re-checked. |
@@ -98,6 +104,25 @@ None of this can be answered by asking a chatbot: it means reading the publicati
 ![Evidence for a conflict](docs/img/evidence.png)
 
 ![Ring alert](docs/img/ring.png)
+
+![Assignment](docs/img/assign.png)
+
+<details>
+<summary>More screenshots: landing page, conflicts list, Cypher console, brief for judges</summary>
+
+![Landing page](docs/img/landing.png)
+
+![Conflicts](docs/img/conflicts.png)
+
+![Cypher console](docs/img/cypher-console.png)
+
+![Brief for judges](docs/img/judges.png)
+
+</details>
+
+### Design
+
+Light, neutral and quiet, so the evidence stands out. Colour is used only for meaning: red for a blocking conflict, amber for a hidden tie, violet for the ring, green for confirmed. Built with [shadcn/ui](https://ui.shadcn.com/)'s neutral design tokens on Tailwind CSS v4, the [Geist](https://vercel.com/font) typefaces, [Motion](https://motion.dev/) for small entrance and count-up animations (off when the visitor prefers reduced motion), [Lucide](https://lucide.dev/) icons and [Cytoscape.js](https://js.cytoscape.org/) for the graphs. Every page works at phone width.
 
 ## How it uses Relate
 
@@ -133,7 +158,7 @@ graph LR
   P -- "FAVORED {submission, score} (derived)" --> P
 ```
 
-`Person` nodes get the extra labels `Reviewer` and `Author`. Reviewers carry an `expertise` vector (384 dimensions) and submissions an `embedding`. `COAUTHOR` is materialised from shared publications so a hop is one relationship; the publication ids stay on the edge as evidence. The About page draws this model live from the loaded graph.
+`Person` nodes get the extra labels `Reviewer` and `Author`. Reviewers carry an `expertise` vector (384 dimensions) and submissions an `embedding`. `COAUTHOR` is materialised from shared publications so a hop is one relationship; the publication ids stay on the edge as evidence. The [brief for judges](https://fair-reviewer.nirvik.workers.dev/judges#relate) draws this model as a diagram.
 
 ## The rules, as Cypher
 
@@ -272,7 +297,7 @@ A rebuild makes about 200 OpenAlex list requests (about $0.02, inside the free n
 |---|---|
 | 32 recent (2025) papers in the topic "Advanced Graph Neural Networks" (T11273), used as stand-in submissions | The conference, GraphLearn 2027 |
 | Their authors and a 72-person committee drawn from the most active authors in the topic | Reviewer bids, round-one assignment and review scores |
-| 4,266 publications (2019-2026) of these people, giving co-authorship, institutions and topics | "Declared conflict" lists (about half of each reviewer's recent co-authors) |
+| 4,216 publications (2019-2026) of these people, giving co-authorship, institutions and topics. Author records that are really organisations (for example "Association for Computational Linguistics 2026") are skipped | "Declared conflict" lists (about half of each reviewer's recent co-authors) |
 | | The collusion ring: four fictional reviewers, two fictional shared co-authors, five fictional institutions and four fictional papers |
 
 Real conferences never publish bids, scores or declarations, so those are simulated. **The ring is made only of fictional people**, and `scripts/verify.py` fails if any real person ever appears in a ring. A conflict of interest is a relationship, not misconduct; the app says so wherever it shows one.
@@ -282,7 +307,7 @@ Real conferences never publish bids, scores or declarations, so those are simula
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI[React app] <--> W[Web Worker: Relate WASM<br/>7,228 nodes in memory]
+    UI[React app] <--> W[Web Worker: Relate WASM<br/>7,174 nodes in memory]
     UI -- tool calls run locally --> W
   end
   UI -- "/api/agent (question + small tool results)" --> CF
@@ -309,7 +334,10 @@ app/                 React + Vite front end
   src/graph/         Relate worker, loader, analysis, evidence paths
   src/agent/         the AI tools and agent loop
   src/ledger/        the audit ledger, written into the graph
-  src/pages/         Overview, Conflicts, Assign, Ring, Ask, Explore, Audit, About
+  src/pages/         the landing page and the brief for judges
+  src/dashboard/     Overview, Conflicts, Assign, Ring, Ask, Query (Cypher console), Audit
+  src/components/    UI kit, evidence panel, graph and diagram components
+  src/content/       headline numbers and links used before the graph loads
   public/data/       graphlearn-2027.json, the graph the browser loads
 worker/src/          Cloudflare Worker: API, budget guard, validation, OpenAlex proxy
 queries/             every Cypher query, shared by the app and scripts/verify.py
@@ -333,7 +361,7 @@ wrangler.jsonc       Cloudflare config: assets, AI, Durable Object, rate limits,
 - [Relate by Neo4j](https://relatedb.ai), the embedded graph database this is built on.
 - Publication data from [OpenAlex](https://openalex.org) (CC0). Thanks to OurResearch.
 - Embeddings and the language model run on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/).
-- Graph drawing with [Cytoscape.js](https://js.cytoscape.org/), icons from [Lucide](https://lucide.dev/).
+- Graph drawing with [Cytoscape.js](https://js.cytoscape.org/), icons from [Lucide](https://lucide.dev/), design tokens from [shadcn/ui](https://ui.shadcn.com/), the [Geist](https://vercel.com/font) typefaces (SIL Open Font License) and animation with [Motion](https://motion.dev/).
 - The problem framing draws on Littman (2021) and Jecmen et al. (2024), cited above.
 
 Licensed under Apache-2.0. See [LICENSE](LICENSE).

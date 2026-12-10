@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { BookOpen, CheckCircle2, ExternalLink, ShieldOff } from "lucide-react";
+import { Check, ExternalLink } from "lucide-react";
 import type { BaseData } from "../graph/analysis";
 import { isBlocked } from "../graph/analysis";
 import { conflictEvidence, type ConflictEvidence } from "../graph/evidence";
 import type { Conflict, Policy } from "../graph/model";
 import { RULES } from "../graph/model";
 import { recordDecision } from "../ledger/ledger";
-import { Badge, Callout, RuleBadge, Spinner, SyntheticBadge } from "./ui";
+import { Badge, Button, Disclosure, RuleBadge, Spinner, SyntheticBadge } from "./ui";
 import { PathGraph } from "./PathGraph";
 import { CypherBlock } from "./CypherBlock";
 
@@ -15,11 +15,11 @@ export function ConflictTitle({ c, base }: { c: Conflict; base: BaseData }) {
   const s = base.submissionById.get(c.submission);
   return (
     <div>
-      <div className="label mb-1">{c.severity === "hard" ? "Conflict of interest" : "Hidden tie"}</div>
-      <div className="text-[17px] font-semibold text-white">
-        {r?.name || c.reviewer} <span className="text-slate-500">×</span> {c.submission}
+      <div className="text-xs text-muted-foreground">Reviewer and paper</div>
+      <div className="mt-0.5 text-lg font-semibold tracking-tight">
+        {r?.name || c.reviewer} <span className="font-normal text-muted-foreground">and</span> {c.submission}
       </div>
-      <div className="mt-0.5 line-clamp-1 text-[13px] text-slate-400">{s?.title}</div>
+      <div className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">{s?.title}</div>
     </div>
   );
 }
@@ -37,90 +37,87 @@ export function EvidencePanel({ c, base, policy }: { c: Conflict; base: BaseData
   }, [c, base, policy]);
 
   const reviewer = base.people.get(c.reviewer);
+  const blocked = isBlocked(c, policy);
   const decide = async (kind: string, note: string) => {
     await recordDecision(kind, note, [c.reviewer, c.submission]);
     setSaved(kind);
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-1.5">
-        {isBlocked(c, policy) ? (
-          <Badge tone={c.severity === "hard" ? "hard" : "soft"}>Blocks assignment under the current policy</Badge>
-        ) : (
-          <Badge tone="soft">Not blocking under the current policy: review recommended</Badge>
-        )}
-        {c.rules.map((r) => (
-          <RuleBadge key={r} rule={r} />
-        ))}
-        {!c.declared && c.rules.some((r) => r === "COAUTHOR" || r === "SHARED_COAUTHORS") && <Badge tone="slate">Not in the declared list</Badge>}
+        {blocked ? <Badge tone="conflict">Blocks this assignment</Badge> : <Badge tone="tie">Worth a look; not blocking under the current policy</Badge>}
+        {c.rules.map((r) => <RuleBadge key={r} rule={r} />)}
+        {!c.declared && c.rules.some((r) => r === "COAUTHOR" || r === "SHARED_COAUTHORS") && <Badge tone="outline">Not declared</Badge>}
         {reviewer?.synthetic && <SyntheticBadge />}
       </div>
 
-      {err && <Callout tone="hard">{err}</Callout>}
+      {err && <p className="text-sm text-conflict">{err}</p>}
       {!ev && !err && (
-        <div className="flex items-center gap-2 text-sm text-slate-400">
-          <Spinner /> Following the paths in the graph…
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner size={14} /> Following the paths in the graph
         </div>
       )}
       {ev && (
         <>
-          <ul className="space-y-2">
-            {ev.lines.map((l, i) => (
-              <li key={i} className="flex gap-2.5 text-[14.5px] leading-relaxed text-slate-200">
-                <span className="mt-0.5">
-                  <RuleBadge rule={l.rule} />
-                </span>
-                <span>{l.text}</span>
-              </li>
-            ))}
-          </ul>
-          <PathGraph
-            data={ev.graph}
-            height={Math.max(260, Math.min(460, 90 + ev.graph.nodes.length * 36))}
-            edgeLabels={ev.graph.edges.length <= 8}
-          />
+          <section>
+            <h3 className="mb-2 text-sm font-semibold">Why</h3>
+            <ul className="space-y-2.5">
+              {ev.lines.map((l, i) => (
+                <li key={i} className="flex gap-3 text-[14.5px] leading-relaxed">
+                  <span className="mt-0.5 shrink-0"><RuleBadge rule={l.rule} /></span>
+                  <span>{l.text}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-sm font-semibold">The path in the graph</h3>
+            <PathGraph data={ev.graph} height={Math.max(260, Math.min(440, 90 + ev.graph.nodes.length * 34))} edgeLabels={ev.graph.edges.length <= 8} />
+          </section>
+
           {ev.works.length > 0 && (
-            <div>
-              <div className="label mb-2 flex items-center gap-1.5">
-                <BookOpen size={12} /> Publications behind these links
-              </div>
-              <ul className="divide-y divide-white/[0.05] rounded-xl border border-white/[0.07]">
+            <section>
+              <h3 className="mb-2 text-sm font-semibold">Publications behind these links</h3>
+              <ul className="divide-y rounded-lg border">
                 {ev.works.map((w) => (
-                  <li key={w.id} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px]">
-                    <span className="text-slate-300">
-                      <span className="mr-2 tabular-nums text-slate-500">{w.year}</span>
+                  <li key={w.id} className="flex items-start justify-between gap-3 px-3 py-2.5 text-[13.5px]">
+                    <span>
+                      <span className="mr-2 tabular-nums text-muted-foreground">{w.year}</span>
                       {w.title}
                       {w.synthetic && <span className="ml-2"><SyntheticBadge /></span>}
                     </span>
                     {!w.synthetic && (
-                      <a className="link inline-flex shrink-0 items-center gap-1" href={`https://openalex.org/${w.id}`} target="_blank" rel="noreferrer">
+                      <a className="inline-flex shrink-0 items-center gap-1 text-muted-foreground hover:text-foreground" href={`https://openalex.org/${w.id}`} target="_blank" rel="noreferrer">
                         OpenAlex <ExternalLink size={11} />
                       </a>
                     )}
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
           )}
-          <div className="space-y-2">
-            <div className="label">The Cypher that found this</div>
-            {ev.cypher.map((q) => (
-              <CypherBlock key={q.name} name={q.name} params={q.params} />
-            ))}
-          </div>
-          <div className="rounded-xl border border-white/[0.07] bg-ink-850/60 p-4">
-            <div className="mb-2 text-[13px] font-medium text-white">Record a decision (saved to the audit log in the graph)</div>
-            <div className="flex flex-wrap gap-2">
-              <button className="btn-ghost" onClick={() => decide("exclude-reviewer", `Excluded from ${c.submission}: ${c.rules.map((r) => RULES[r].label).join(", ")}`)}>
-                <ShieldOff size={15} /> Exclude from this paper
-              </button>
-              <button className="btn-ghost" onClick={() => decide("accept-risk", `Chair accepted the ${c.rules.map((r) => RULES[r].short).join("/")} link as not disqualifying`)}>
-                <CheckCircle2 size={15} /> Not disqualifying
-              </button>
+
+          <Disclosure summary="The Cypher that found this">
+            <div className="space-y-5">
+              {ev.cypher.map((q) => <CypherBlock key={q.name} name={q.name} params={q.params} />)}
             </div>
-            {saved && <p className="mt-2 text-[12.5px] text-fair-300">Saved. See the Audit log.</p>}
-          </div>
+          </Disclosure>
+
+          <section className="rounded-lg border bg-subtle p-4">
+            <h3 className="text-sm font-semibold">Decision</h3>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">Saved to the audit log, inside the graph.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => decide("exclude-reviewer", `Excluded from ${c.submission}: ${c.rules.map((r) => RULES[r].label).join(", ")}`)}>
+                Exclude from this paper
+              </Button>
+              <Button size="sm" onClick={() => decide("accept-risk", `Chair judged the ${c.rules.map((r) => RULES[r].short.toLowerCase()).join("/")} link not disqualifying`)}>
+                Not disqualifying
+              </Button>
+              {saved && <span className="inline-flex items-center gap-1 text-[13px] text-clean"><Check size={14} /> Saved</span>}
+            </div>
+          </section>
         </>
       )}
     </div>

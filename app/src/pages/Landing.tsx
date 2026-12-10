@@ -1,0 +1,238 @@
+import { useEffect } from "react";
+import { ArrowRight, Database, FileCode2, Globe, Lock, Network, ShieldCheck } from "lucide-react";
+import { SiteFooter, SiteHeader } from "../components/SiteChrome";
+import { HeroGraph } from "../components/landing/HeroGraph";
+import { RingLoop } from "../components/landing/RingLoop";
+import { CountUp, Reveal } from "../components/motion";
+import { Code } from "../components/Code";
+import { LinkButton } from "../components/ui";
+import { useData } from "../state/data";
+import { FACTS, LINKS } from "../content/facts";
+
+const RING_QUERY = `// A collusion ring: favours that close into a loop.
+MATCH p = (a:Reviewer)-[:FAVORED]->{2,6}(a)
+RETURN [n IN nodes(p) | n.name] AS ring`;
+
+function Section({ id, eyebrow, title, children, className }: { id?: string; eyebrow?: string; title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <section id={id} className={`scroll-mt-20 py-20 md:py-28 ${className || ""}`}>
+      <div className="container-page">
+        <Reveal className="max-w-2xl">
+          {eyebrow && <div className="mb-3 font-mono text-xs uppercase tracking-wider text-muted-foreground">{eyebrow}</div>}
+          <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">{title}</h2>
+        </Reveal>
+        <div className="mt-12">{children}</div>
+      </div>
+    </section>
+  );
+}
+
+export default function Landing() {
+  const { start } = useData();
+
+  // Warm up the graph engine in the background, so the dashboard opens instantly.
+  useEffect(() => {
+    const id = window.setTimeout(start, 2500);
+    return () => window.clearTimeout(id);
+  }, [start]);
+
+  return (
+    <div className="min-h-screen">
+      <SiteHeader />
+
+      {/* Hero */}
+      <section className="relative overflow-hidden border-b">
+        <div className="grid-bg pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
+        <div className="container-page relative grid items-center gap-12 py-16 md:py-24 lg:grid-cols-[1.05fr_1fr] [&>*]:min-w-0">
+          <div>
+            <Reveal>
+              <a href={LINKS.relate} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground hover:text-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-clean" /> Built on Relate by Neo4j · runs in your browser
+              </a>
+            </Reveal>
+            <Reveal delay={0.05}>
+              <h1 className="mt-6 text-5xl font-semibold leading-[1.05] tracking-tighter md:text-6xl">
+                Fair peer review,
+                <br />
+                with proof.
+              </h1>
+            </Reveal>
+            <Reveal delay={0.1}>
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
+                Fair Reviewer checks every reviewer against every paper by following who actually wrote with whom. It finds the conflicts nobody declared
+                and the collusion rings that hide in loops, and it shows the path behind every flag.
+              </p>
+            </Reveal>
+            <Reveal delay={0.15}>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <LinkButton href="/app" variant="primary" size="lg">
+                  Open the dashboard <ArrowRight size={16} />
+                </LinkButton>
+                <LinkButton href="/judges" variant="outline" size="lg">
+                  Read the judge's brief
+                </LinkButton>
+              </div>
+              <p className="mt-4 text-sm text-muted-foreground">No sign-up. The demo committee's graph, built from real publication records, loads in your browser in about two seconds.</p>
+            </Reveal>
+          </div>
+          <div className="rounded-2xl border bg-background/70 p-4 shadow-sm backdrop-blur">
+            <HeroGraph />
+          </div>
+        </div>
+      </section>
+
+      {/* Problem */}
+      <Section eyebrow="The problem" title="Today's conflict checks miss the connections that matter.">
+        <div className="grid gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-3">
+          {[
+            {
+              title: "They trust declarations",
+              text: "Most systems check what reviewers type into their profiles. People forget, and people who collude don't declare.",
+              stat: `${FACTS.undeclaredCoauthor}`,
+              statLabel: "co-author conflicts in our demo that nobody declared",
+            },
+            {
+              title: "They look one step away",
+              text: "A reviewer who never wrote with the author, but shares two co-authors with them, passes every direct check.",
+              stat: `${FACTS.hiddenTies}`,
+              statLabel: "hidden ties through shared co-authors",
+            },
+            {
+              title: "Rings hide in loops",
+              text: "Colluding reviewers bid on each other's papers and score them up. Each link looks normal; the pattern is the loop.",
+              stat: `${FACTS.ringAvg} vs ${FACTS.othersAvg.toFixed(1)}`,
+              statLabel: "average score from the ring vs. independent reviewers",
+            },
+          ].map((p, i) => (
+            <Reveal key={p.title} delay={i * 0.06} className="bg-background p-6 md:p-8">
+              <h3 className="font-semibold">{p.title}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{p.text}</p>
+              <div className="mt-8 text-3xl font-semibold tracking-tight">{p.stat}</div>
+              <div className="mt-1 text-sm text-muted-foreground">{p.statLabel}</div>
+            </Reveal>
+          ))}
+        </div>
+        <p className="mt-6 text-sm text-muted-foreground">
+          Collusion rings in computer-science reviewing are documented by{" "}
+          <a className="underline underline-offset-4 hover:text-foreground" href={LINKS.littman} target="_blank" rel="noreferrer">Littman (CACM, 2021)</a>; colluders can game
+          text-matching assignment, as shown by{" "}
+          <a className="underline underline-offset-4 hover:text-foreground" href={LINKS.jecmen} target="_blank" rel="noreferrer">Jecmen et al. (CMU, 2024)</a>.
+        </p>
+      </Section>
+
+      {/* How it works */}
+      <Section id="how" eyebrow="How it works" title="Three steps, all inside your browser." className="border-t bg-subtle">
+        <div className="grid gap-6 md:grid-cols-3">
+          {[
+            { n: "01", icon: <Globe size={18} />, title: "Build the graph", text: `Real publication records from OpenAlex become ${FACTS.nodes.toLocaleString()} nodes: people, papers, institutions and co-authorship links.` },
+            { n: "02", icon: <Network size={18} />, title: "Follow the connections", text: "Each rule is a Cypher graph pattern: recent co-authors, shared institutions, two-hop ties and cycles of favours. Relate runs them locally in milliseconds." },
+            { n: "03", icon: <ShieldCheck size={18} />, title: "Assign with proof", text: "Fair Reviewer picks the best experts without conflicts. Every flag opens its path, the papers behind it and the query that found it." },
+          ].map((s, i) => (
+            <Reveal key={s.n} delay={i * 0.06} className="rounded-xl border bg-background p-6">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="font-mono text-xs">{s.n}</span>
+                {s.icon}
+              </div>
+              <h3 className="mt-6 font-semibold">{s.title}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{s.text}</p>
+            </Reveal>
+          ))}
+        </div>
+      </Section>
+
+      {/* Ring */}
+      <section className="border-t py-20 md:py-28">
+        <div className="container-page grid items-center gap-12 md:grid-cols-2 [&>*]:min-w-0">
+          <Reveal>
+            <div className="mb-3 font-mono text-xs uppercase tracking-wider text-muted-foreground">The pattern only a graph sees</div>
+            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">Four reviewers. No shared papers. One loop.</h2>
+            <p className="mt-5 text-[17px] leading-relaxed text-muted-foreground">
+              They work at four different institutions and never wrote together, so every direct check passes. But each one bid eagerly on the next
+              one's paper and scored it 9 or 10. A single Cypher pattern that returns to where it started finds them.
+            </p>
+            <div className="mt-6 space-y-3">
+              <Code code={RING_QUERY} caption="queries/rings.cypher" />
+              <p className="text-sm text-muted-foreground">The ring in the demo is made of fictional people, planted to show the pattern.</p>
+            </div>
+            <div className="mt-6">
+              <LinkButton href="/app/ring" variant="outline">See the ring alert <ArrowRight size={15} /></LinkButton>
+            </div>
+          </Reveal>
+          <Reveal delay={0.1} className="flex justify-center">
+            <RingLoop />
+          </Reveal>
+        </div>
+      </section>
+
+      {/* Results */}
+      <Section id="results" eyebrow="Results on the demo committee" title="Every conflict out, with almost no loss of expertise." className="border-t bg-subtle">
+        <div className="grid gap-6 md:grid-cols-3">
+          {[
+            { label: "Reviewer slots with a conflict", from: FACTS.roundOneConflicted, to: 0, note: `of ${FACTS.roundOneSlots} in round one` },
+            { label: "Ring members reviewing each other", from: FACTS.roundOneRing, to: 0, note: "slots in round one" },
+          ].map((r) => (
+            <Reveal key={r.label} className="rounded-xl border bg-background p-6">
+              <div className="text-sm text-muted-foreground">{r.label}</div>
+              <div className="mt-4 flex items-baseline gap-3">
+                <span className="text-2xl font-medium text-muted-foreground line-through decoration-1">{r.from}</span>
+                <ArrowRight size={16} className="text-muted-foreground" />
+                <span className="text-5xl font-semibold tracking-tight text-clean"><CountUp from={r.from} to={r.to} /></span>
+              </div>
+              <div className="mt-2 text-sm text-muted-foreground">{r.note}</div>
+            </Reveal>
+          ))}
+          <Reveal className="rounded-xl border bg-background p-6">
+            <div className="text-sm text-muted-foreground">Average topic match of assigned reviewers</div>
+            <div className="mt-4 flex items-baseline gap-3">
+              <span className="text-2xl font-medium text-muted-foreground">{FACTS.roundOneAffinity.toFixed(3)}</span>
+              <ArrowRight size={16} className="text-muted-foreground" />
+              <span className="text-5xl font-semibold tracking-tight"><CountUp from={FACTS.roundOneAffinity} to={FACTS.fairAffinity} decimals={3} /></span>
+            </div>
+            <div className="mt-2 text-sm text-muted-foreground">for almost every paper there is a clean expert</div>
+          </Reveal>
+        </div>
+        <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+          Round one was assigned the usual way: topic matching on paper text plus declared conflicts. Fair Reviewer reassigned the same{" "}
+          {FACTS.submissions} papers to {FACTS.reviewers} reviewers with every rule and the ring check. Reproduce the numbers with{" "}
+          <code className="font-mono text-foreground">python scripts/verify.py</code>.
+        </p>
+      </Section>
+
+      {/* Relate */}
+      <Section id="relate" eyebrow="Built on Relate" title="An embedded graph database, where the data already is." className="border-t">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          {[
+            { icon: <Database size={18} />, title: "In your browser", text: "Relate runs as WebAssembly in a Web Worker. Confidential reviewing data never leaves the chair's machine." },
+            { icon: <Network size={18} />, title: "Rules as Cypher", text: "Paths, two-hop ties, quantified path patterns for cycles, SHORTEST paths and vector search for expertise." },
+            { icon: <FileCode2 size={18} />, title: "One file", text: "The same graph ships as data/conference.rl. Open it from Python or the CLI, or serve it to your own agent over MCP." },
+            { icon: <Lock size={18} />, title: "AI that cites", text: "The assistant walks the graph with tools and must cite evidence. The app re-checks every citation against the graph." },
+          ].map((f, i) => (
+            <Reveal key={f.title} delay={i * 0.05} className="rounded-xl border p-6">
+              <div className="text-muted-foreground">{f.icon}</div>
+              <h3 className="mt-5 font-semibold">{f.title}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{f.text}</p>
+            </Reveal>
+          ))}
+        </div>
+      </Section>
+
+      {/* CTA */}
+      <section className="border-t">
+        <div className="container-page py-20 text-center md:py-28">
+          <Reveal>
+            <h2 className="mx-auto max-w-2xl text-3xl font-semibold tracking-tight md:text-4xl">See it on a real research community.</h2>
+            <p className="mx-auto mt-4 max-w-xl text-[17px] text-muted-foreground">
+              {FACTS.publications.toLocaleString()} real publications by {FACTS.researchers.toLocaleString()} researchers in graph neural networks, checked in your browser.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <LinkButton href="/app" variant="primary" size="lg">Open the dashboard <ArrowRight size={16} /></LinkButton>
+              <LinkButton href={LINKS.repo} variant="outline" size="lg">View the source</LinkButton>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      <SiteFooter />
+    </div>
+  );
+}

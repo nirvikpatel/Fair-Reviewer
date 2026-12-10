@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { Check, Globe2, Search, UserPlus, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Search, UserPlus, X } from "lucide-react";
 import { graph } from "../graph/client";
 import { useData } from "../state/data";
 import { href } from "../lib/router";
-import { Badge, Callout, RuleBadge, Spinner } from "./ui";
+import { Button, RuleBadge, Spinner } from "./ui";
 
 import { authorWorks, searchAuthors, type Candidate, type LiveWork } from "../lib/openalex";
 
@@ -109,6 +109,12 @@ export function LiveReviewer({ onClose }: { onClose: () => void }) {
   const [steps, setSteps] = useState<string[]>([]);
   const [done, setDone] = useState<{ c: Candidate; coauthors: number; works: number; embedded: boolean } | null>(null);
 
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [busy, onClose]);
+
   const search = async () => {
     setErr(null);
     setBusy(true);
@@ -140,54 +146,52 @@ export function LiveReviewer({ onClose }: { onClose: () => void }) {
   const mine = done && analysis ? [...analysis.conflicts.values()].filter((x) => x.reviewer === done.c.id) : [];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-      <button className="absolute inset-0 bg-black/60" aria-label="Close" onClick={onClose} />
-      <div className="card fade-up relative w-full max-w-xl p-6">
-        <button className="btn-ghost absolute right-4 top-4 px-2 py-1.5" onClick={onClose} aria-label="Close">
-          <X size={15} />
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 pt-[10vh]" role="dialog" aria-modal="true" aria-labelledby="live-title">
+      <button className="fixed inset-0 bg-black/25" aria-label="Close" onClick={() => !busy && onClose()} />
+      <div className="relative w-full max-w-lg rounded-xl border bg-background p-6 shadow-xl">
+        <button className="absolute right-4 top-4 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={onClose} aria-label="Close" disabled={busy}>
+          <X size={16} />
         </button>
-        <div className="label mb-1 flex items-center gap-1.5 text-brand-300">
-          <Globe2 size={12} /> Live from OpenAlex
-        </div>
-        <h2 className="text-lg font-semibold text-white">Add a real researcher to the committee</h2>
-        <p className="mt-1 text-[13.5px] text-slate-400">
-          Search anyone who publishes. Their real publications are written into this graph, and every rule re-runs against the {base?.submissions.length} papers.
+        <h2 id="live-title" className="text-lg font-semibold tracking-tight">Add a real researcher</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Search OpenAlex for anyone who publishes. Their real publications are written into this graph and every rule re-runs against the {base?.submissions.length} papers.
         </p>
 
         {!done && (
           <>
-            <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim().length >= 2) search(); }}>
+            <form className="mt-5 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim().length >= 2) search(); }}>
               <div className="relative flex-1">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                <input className="input pl-8" placeholder="e.g. Jure Leskovec" value={q} onChange={(e) => setQ(e.target.value)} maxLength={80} />
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <input autoFocus className="h-9 w-full rounded-md border bg-background pl-8 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:border-ring" placeholder="For example, Jure Leskovec" value={q} onChange={(e) => setQ(e.target.value)} maxLength={80} />
               </div>
-              <button className="btn-primary" disabled={busy || q.trim().length < 2}>
-                {busy && !steps.length ? <Spinner size={14} /> : <Search size={14} />} Search
-              </button>
+              <Button variant="primary" disabled={busy || q.trim().length < 2}>
+                {busy && !steps.length ? <Spinner size={14} className="border-t-primary-foreground" /> : null} Search
+              </Button>
             </form>
             {results && (
-              <ul className="mt-3 max-h-72 divide-y divide-white/[0.05] overflow-y-auto rounded-xl border border-white/[0.07]">
-                {results.length === 0 && <li className="px-3 py-3 text-[13px] text-slate-400">No matches.</li>}
-                {results.map((r) => (
-                  <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                    <div className="min-w-0">
-                      <div className="truncate text-[14px] font-medium text-white">{r.name}</div>
-                      <div className="truncate text-[12px] text-slate-400">
-                        {r.institution || "Institution unknown"} · {r.worksCount.toLocaleString()} works · {r.id}
+              <ul className="mt-3 max-h-72 divide-y overflow-y-auto rounded-lg border">
+                {results.length === 0 && <li className="px-3 py-3 text-sm text-muted-foreground">No matches.</li>}
+                {results.map((r) => {
+                  const already = Boolean(base?.people.get(r.id)?.reviewer);
+                  return (
+                    <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium">{r.name}</div>
+                        <div className="truncate text-[13px] text-muted-foreground">{r.institution || "Institution unknown"} · {r.worksCount.toLocaleString()} works</div>
                       </div>
-                    </div>
-                    <button className="btn-ghost shrink-0 py-1.5 text-[12.5px]" disabled={busy || base?.people.get(r.id)?.reviewer} onClick={() => add(r)}>
-                      <UserPlus size={13} /> {base?.people.get(r.id)?.reviewer ? "Already a reviewer" : "Add"}
-                    </button>
-                  </li>
-                ))}
+                      <Button size="sm" disabled={busy || already} onClick={() => add(r)}>
+                        <UserPlus size={13} /> {already ? "On the committee" : "Add"}
+                      </Button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {steps.length > 0 && (
-              <ol className="mt-4 space-y-1.5 text-[13px]">
+              <ol className="mt-4 space-y-1.5 text-sm">
                 {steps.map((s, i) => (
-                  <li key={i} className="flex items-center gap-2 text-slate-300">
-                    {i === steps.length - 1 && busy ? <Spinner size={12} /> : <Check size={13} className="text-fair-400" />} {s}
+                  <li key={i} className="flex items-center gap-2 text-muted-foreground">
+                    {i === steps.length - 1 && busy ? <Spinner size={12} /> : <Check size={14} className="text-clean" />} {s}
                   </li>
                 ))}
               </ol>
@@ -195,30 +199,31 @@ export function LiveReviewer({ onClose }: { onClose: () => void }) {
           </>
         )}
 
-        {err && <div className="mt-4"><Callout tone="hard">{err}</Callout></div>}
+        {err && <p className="mt-4 rounded-lg border border-conflict/30 bg-conflict-soft px-3 py-2 text-sm text-conflict">{err}</p>}
 
         {done && (
-          <div className="mt-4 space-y-3">
-            <Callout tone="fair" title={`${done.c.name} is now on the committee`}>
-              {done.works} publications read, {done.coauthors} co-authors already in the graph
-              {done.embedded ? ", expertise vector added." : ". Topic matching is unavailable right now, but every conflict rule ran."}
-            </Callout>
-            <div className="text-[14px] text-white">
-              {mine.length ? `${mine.length} conflict${mine.length > 1 ? "s" : ""} found with the submissions:` : "No conflicts with any submission."}
+          <div className="mt-5 space-y-4">
+            <div className="rounded-lg border bg-subtle px-4 py-3 text-sm">
+              <div className="font-medium">{done.c.name} is on the committee</div>
+              <div className="mt-0.5 text-muted-foreground">
+                {done.works} publications read · {done.coauthors} co-authors already in the graph{done.embedded ? " · expertise added" : " · topic match unavailable right now"}
+              </div>
             </div>
-            <ul className="max-h-60 space-y-1.5 overflow-y-auto">
-              {mine.slice(0, 20).map((c) => (
-                <li key={c.key}>
-                  <a className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-3 py-2 text-[13px] hover:bg-white/[0.06]" href={href("conflicts", c.key)} onClick={onClose}>
-                    <span className="font-mono text-brand-300">{c.submission}</span>
-                    <span className="flex flex-wrap justify-end gap-1">{c.rules.map((r) => <RuleBadge key={r} rule={r} />)}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <p className="text-[12px] text-slate-500">
-              Hidden ties are found through people already in the graph. <Badge tone="slate">live</Badge> data stays in this tab until you reload.
-            </p>
+            <div className="text-sm font-medium">{mine.length ? `${mine.length} conflict${mine.length > 1 ? "s" : ""} with the submissions` : "No conflicts with any submission"}</div>
+            {mine.length > 0 && (
+              <ul className="max-h-60 divide-y overflow-y-auto rounded-lg border">
+                {mine.slice(0, 20).map((c) => (
+                  <li key={c.key}>
+                    <a className="flex items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-subtle" href={href("conflicts", c.key)} onClick={onClose}>
+                      <span className="font-mono text-xs text-muted-foreground">{c.submission}</span>
+                      <span className="flex flex-wrap justify-end gap-1">{c.rules.map((r) => <RuleBadge key={r} rule={r} />)}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-xs text-muted-foreground">Hidden ties are found through people already in the graph. Live additions stay in this tab until you reload.</p>
+            <Button onClick={onClose}>Done</Button>
           </div>
         )}
       </div>

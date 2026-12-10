@@ -1,50 +1,58 @@
 # Demo video script (about 2 minutes)
 
 Record the live site at 1440×900 in a fresh window: https://fair-reviewer.nirvik.workers.dev
-Speak slowly; each block is about 15 to 20 seconds.
+Speak slowly; each block is about 15 to 20 seconds. The screen names below match the dashboard sidebar.
 
-## 0:00 The problem (Overview, top)
+## 0:00 The problem (landing page)
+
+Start on the landing page. Let the hero graph draw itself.
 
 > "Conferences assign thousands of papers to reviewers, and conflict checks mostly trust what reviewers declare. Researchers have documented collusion rings: reviewers who quietly get assigned to each other's papers and score them up. Fair Reviewer finds these with a graph."
 
-Show the hero and the loading line in the sidebar: *Relate · WebAssembly · 7,228 nodes · loaded in under 2 s*.
+Scroll once to "The pattern only a graph sees" so the ring loop animates, then click **Open the dashboard**.
 
-> "This is Relate, Neo4j's embedded graph database, running inside this browser tab, on real publication records from OpenAlex."
+## 0:20 The result (Overview)
 
-## 0:20 The result (Overview, comparison card)
+Point at the sidebar footer: *Graph loaded in this tab · 7,174 nodes · 23,097 relationships*.
 
-Scroll to "What changes when the assignment can see the graph".
+> "This is Relate, Neo4j's embedded graph database, running inside this browser tab, on real publication records from OpenAlex. Round one was assigned the usual way: topic matching plus declared conflicts. It put a conflicted reviewer on 27 of 108 slots, and 8 slots went to ring members reviewing each other. With the graph: zero, and the topic match barely moves."
 
-> "Round one was assigned the usual way: topic matching plus declared conflicts. It put a conflicted reviewer on 27 of 108 slots, and 8 slots went to ring members reviewing each other. With the graph: zero, and the topic match barely moves."
+Show "Needs your attention" and the "Round one vs. Fair Reviewer" table.
 
 ## 0:40 The ring (Ring alert)
 
-Click **See the ring alert**.
+Click the first item, **A suspected collusion ring of 4 reviewers**.
 
-> "Four reviewers, four institutions, no shared papers, no declared conflicts: every direct check passes. But each bid eagerly on the next one's paper and scored it 9 or 10, while the independent reviewer gave 4. One Cypher pattern finds the loop: a quantified path that comes back to where it started. And they share two hidden co-authors."
+> "Four reviewers, four institutions, no shared papers, no declared conflicts: every direct check passes. But each bid eagerly on the next one's paper and scored it 9 or 10, while independent reviewers gave 4. One Cypher pattern finds the loop: a quantified path that comes back to where it started. And they share two hidden co-authors."
 
-Point at the score gap table, then click **Flag for human review**. (Mention: the ring is fictional people, planted to show the pattern.)
+Point at the score gap, then click **Flag for human review**. Say that the ring is fictional people, planted to show the pattern.
 
 ## 1:00 Proof for every flag (Conflicts)
 
-Open **Conflicts**, click **Hidden tie**, open a row.
+Open **Conflicts**, click the **Hidden tie** tab, open a row.
 
 > "Every flag opens its evidence: plain sentences, the path in the graph, the real publications behind each link, and the exact Cypher that found it. I can change the policy, say co-authors within 3 years, and every rule re-runs in the browser in milliseconds."
 
-Move the "Co-authored within" slider once.
+Close the panel, click **Policy** and move the "Co-authored within" slider once.
 
-## 1:20 Fair assignment (Fair assignment, S-05)
+## 1:20 Assignment (S-05)
 
-> "Here, topic matching alone would pick a reviewer with a hidden tie. Fair Reviewer picks the best experts who are clean, and shows the strong matches it kept off, and why."
+Open **Assignment** and pick S-05.
 
-Optional (10 s): **Add a real researcher**, search a well-known name, Add: their real publications stream in and their conflicts appear.
+> "Topic matching alone would put a reviewer from an author's own institution on this paper. Fair Reviewer picks the best experts with no conflict, and lists the strong matches it kept off, and why."
 
-## 1:35 Ask the graph (Ask)
+Optional (10 s): **Add a researcher**, search a well-known name, click Add: their real publications stream in and their conflicts appear.
 
-Click "Why can't Teodor Lind review S-33?".
+## 1:35 Ask the graph
+
+Open **Ask the graph** and click "Why can't Teodor Lind review S-33?".
 
 > "The AI can't guess. It can only walk the graph through tools, and every fact it states carries an evidence id. The app re-runs a Cypher check for each citation: green means the graph confirms it. Each answer, with every tool call and the nodes it touched, is written back into the graph as an audit trail."
 
-## 1:50 Close (Cypher console or README)
+Click a green citation chip, then open **Audit log** for a second.
+
+## 1:50 Close (For judges)
+
+Open **For judges** and scroll to the architecture diagram.
 
 > "Everything runs in the browser, the AI has a hard five-dollar daily cap, and the whole graph ships as one Relate file you can query from Python, the CLI, or your own agent over MCP. Fair Reviewer: fair reviews, with proof."

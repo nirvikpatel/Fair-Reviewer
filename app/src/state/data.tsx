@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { graph } from "../graph/client";
 import type { LoadInfo } from "../graph/protocol";
 import type { Assignment, AssignmentStats, Conflict, Policy, Ring } from "../graph/model";
@@ -18,7 +18,9 @@ export interface Analysis {
 }
 
 interface DataState {
-  status: "loading" | "ready" | "error";
+  status: "idle" | "loading" | "ready" | "error";
+  /** Start loading the graph (safe to call many times). */
+  start: () => void;
   step: string;
   pct: number;
   error: string | null;
@@ -55,7 +57,7 @@ async function analyze(base: BaseData, policy: Policy): Promise<Analysis> {
 }
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<DataState["status"]>("loading");
+  const [status, setStatus] = useState<DataState["status"]>("idle");
   const [step, setStep] = useState("Starting");
   const [pct, setPct] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -67,9 +69,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0);
   const started = useRef(false);
 
-  useEffect(() => {
+  const start = useCallback(() => {
     if (started.current) return;
     started.current = true;
+    setStatus("loading");
     (async () => {
       try {
         const loaded = await graph.load("/data/graphlearn-2027.json", (s, p) => {
@@ -121,8 +124,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [info, policy]);
 
   const value = useMemo<DataState>(
-    () => ({ status, step, pct, error, info, base, analysis, policy, setPolicy, busy, refresh, version }),
-    [status, step, pct, error, info, base, analysis, policy, setPolicy, busy, refresh, version],
+    () => ({ status, start, step, pct, error, info, base, analysis, policy, setPolicy, busy, refresh, version }),
+    [status, start, step, pct, error, info, base, analysis, policy, setPolicy, busy, refresh, version],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

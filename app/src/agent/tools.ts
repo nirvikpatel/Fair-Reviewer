@@ -344,7 +344,7 @@ async function ringReport(ctx: ToolContext): Promise<ToolOutput> {
     const members = ring.members.map((m) => personLabel(ctx, m));
     const longest = ring.cycles[0];
     const names = (ids: string[]) => ids.map((m) => ctx.base.people.get(m)?.name || m);
-    const cycleText = `${names(longest.members).join(" → ")} → ${names([longest.members[0]])[0]}: each bid eagerly on the next member's paper and scored it 8+`;
+    const cycleText = `${names(longest.members).join(" then ")} then back to ${names([longest.members[0]])[0]}: each bid eagerly on the next member's paper and scored it 8+`;
     const cycleEv = ctx.evidence.add(cycleText, ring.members, async () => {
       const rows = await graph.rows<{ members: string[] }>(
         `MATCH p = (a:Reviewer {id: $first})-[:FAVORED]->{2,6}(a) RETURN [n IN nodes(p) | n.id][0..-1] AS members`,
@@ -380,7 +380,16 @@ async function ringReport(ctx: ToolContext): Promise<ToolOutput> {
         exists("MATCH (:Person {id: $a})-[:COAUTHOR]-(m:Person)-[:COAUTHOR]-(:Person {id: $b}) RETURN count(DISTINCT m) AS n", { a: t.memberA, b: t.memberB }),
       ),
     }));
-    return { ring: ring.id, synthetic: ring.synthetic, members, cycles: ring.cycles.length, longestCycle: { statement: cycleText, evidence: cycleEv }, scoreGaps: gaps, hiddenTies: ties };
+    return {
+      ring: ring.id,
+      synthetic: ring.synthetic,
+      members,
+      memberCount: ring.members.length,
+      distinctLoopsAmongMembers: ring.cycles.length,
+      longestCycle: { people: longest.members.length, statement: cycleText, evidence: cycleEv },
+      scoreGaps: gaps,
+      hiddenTies: ties,
+    };
   });
   return {
     result: rings.length ? { rings, note: "A ring alert is a signal for human review, not proof." } : { rings: [], note: "No cycles of favourable reviews." },
