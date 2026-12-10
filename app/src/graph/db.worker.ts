@@ -68,8 +68,81 @@ function post(msg: DbResponse) {
   self.postMessage(msg);
 }
 
-function startEngine(): Promise<void> {
-  if (!engine) engine = init({ module_or_path: wasmUrl }).then(() => undefined);
+/** Size of the engine file (set at build time), so the loading screen can show real progress. */
+declare const __RELATE_WASM_BYTES__: number | undefined;
+const WASM_BYTES = typeof __RELATE_WASM_BYTES__ === "number" ? __RELATE_WASM_BYTES__ : 0;
+/** Give up on a download that receives nothing for this long, and try once more. */
+const STALL_MS = 25_000;
+
+class StalledError extends Error {}
+
+/**
+ * Download the engine ourselves instead of letting the loader do it: every chunk that arrives
+ * moves the progress bar, and a download that stops receiving data is cancelled instead of
+ * leaving the page waiting forever. The stream still compiles while it downloads.
+ */
+async function downloadEngine(onProgress: (got: number) => void): Promise<Response> {
+  const ctl = new AbortController();
+  let timer = setTimeout(() => ctl.abort(new StalledError("stalled")), STALL_MS);
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => ctl.abort(new StalledError("stalled")), STALL_MS);
+  };
+  const res = await fetch(wasmUrl, { signal: ctl.signal }).catch((err) => {
+    clearTimeout(timer);
+    throw ctl.signal.aborted ? new StalledError("stalled") : err;
+  });
+  if (!res.ok || !res.body) {
+    clearTimeout(timer);
+    throw new Error(`Could not download the Relate engine (HTTP ${res.status}).`);
+  }
+  alive();
+  let got = 0;
+  const counted = res.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, out) {
+        got += chunk.byteLength;
+        alive();
+        onProgress(got);
+        out.enqueue(chunk);
+      },
+      flush() {
+        clearTimeout(timer);
+      },
+    }),
+  );
+  return new Response(counted, { headers: { "Content-Type": "application/wasm" } });
+}
+
+function startEngine(progress: (step: string, pct: number) => void): Promise<void> {
+  if (engine) return engine;
+  let shown = -1;
+  const onBytes = (got: number) => {
+    const pct = WASM_BYTES ? Math.min(1, got / WASM_BYTES) : 0;
+    const whole = Math.floor(pct * 100);
+    if (whole === shown) return;
+    shown = whole;
+    progress(WASM_BYTES ? `Downloading the Relate engine (WebAssembly): ${whole}%` : `Downloading the Relate engine: ${(got / 1e6).toFixed(1)} MB`, 4 + 36 * pct);
+  };
+  engine = (async () => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await init({ module_or_path: downloadEngine(onBytes) });
+        return;
+      } catch (err) {
+        const stalled = err instanceof StalledError || (err as Error)?.name === "AbortError";
+        if (stalled && attempt < 2) {
+          shown = -1;
+          progress("The download stopped; trying again", 4);
+          continue;
+        }
+        throw new Error(stalled ? "The Relate engine download stopped receiving data. Check the connection and reload." : (err as Error)?.message || String(err));
+      }
+    }
+  })();
+  engine.catch(() => {
+    engine = null;
+  });
   return engine;
 }
 
@@ -98,7 +171,10 @@ function dbFor(name: DbName): RelateDb {
  */
 async function load(name: DbName, source: { url: string } | { graph: GraphFile }, id: number): Promise<LoadInfo> {
   const t0 = performance.now();
-  const progress = (step: string, pct: number) => post({ type: "progress", id, step, pct });
+  // The engine download (first visit only) fills 4-40% of the bar; the steps after it, numbered
+  // 14-100 below, fill the rest, so the bar never moves backwards.
+  const raw = (step: string, pct: number) => post({ type: "progress", id, step, pct });
+  const progress = (step: string, pct: number) => raw(step, pct >= 14 ? 40 + ((pct - 14) * 60) / 86 : pct);
 
   progress("Starting the Relate engine (WebAssembly)", 4);
   // Download the graph while the engine compiles, not after.
@@ -110,7 +186,7 @@ async function load(name: DbName, source: { url: string } | { graph: GraphFile }
         })
       : Promise.resolve(source.graph);
   download.catch(() => undefined);
-  await startEngine();
+  await startEngine(raw);
   const engineMs = performance.now() - t0;
   if ("url" in source) progress("Downloading the publication graph", 14);
   const graph = await download;

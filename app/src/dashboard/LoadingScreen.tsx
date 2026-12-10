@@ -27,7 +27,7 @@ export function LoadingScreen() {
         ) : (
           <div className="mt-8">
             <div className="text-[15px] font-medium">Loading the graph in your browser</div>
-            <p className="mt-1 text-sm text-muted-foreground">Relate is starting as WebAssembly and loading real publication records. This takes a couple of seconds, once.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Relate is starting as WebAssembly and loading real publication records. The first visit downloads the engine (about 3.3 MB); after that it opens from your browser's cache in a few seconds.</p>
             <div className="mt-6 h-1 overflow-hidden rounded-full bg-muted">
               <m.div className="h-full rounded-full bg-foreground" animate={{ width: `${Math.max(4, pct)}%` }} transition={{ duration: 0.3 }} />
             </div>
