@@ -8,7 +8,6 @@
  */
 import init, { RelateDb } from "@relate/relate-wasm";
 import { isWasmTrap } from "@relate/relate-wasm/trap.js";
-import wasmUrl from "@relate/relate-wasm/relate_bg.wasm?url";
 import schemaSrc from "../../../queries/schema.cypher?raw";
 import deriveSrc from "../../../queries/derive.cypher?raw";
 import { splitStatements } from "./queries";
@@ -68,82 +67,150 @@ function post(msg: DbResponse) {
   self.postMessage(msg);
 }
 
-/** Size of the engine file (set at build time), so the loading screen can show real progress. */
-declare const __RELATE_WASM_BYTES__: number | undefined;
-const WASM_BYTES = typeof __RELATE_WASM_BYTES__ === "number" ? __RELATE_WASM_BYTES__ : 0;
-/** Give up on a download that receives nothing for this long, and try once more. */
-const STALL_MS = 25_000;
+/** The engine as gzipped parts (see app/engine-parts.ts), set at build time. */
+declare const __ENGINE_PARTS__: { urls: string[]; sha: string[]; gzBytes: number; wasmBytes: number };
+const PARTS = __ENGINE_PARTS__;
+/** A request that receives nothing for this long is cancelled and tried again. */
+const STALL_MS = 15_000;
+const ATTEMPTS = 6;
+const AT_ONCE = 3;
 
-class StalledError extends Error {}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Download the engine ourselves instead of letting the loader do it: every chunk that arrives
- * moves the progress bar, and a download that stops receiving data is cancelled instead of
- * leaving the page waiting forever. The stream still compiles while it downloads.
+ * Fetch one URL completely, cancelling it if no data arrives for STALL_MS.
+ * onBytes receives the size of every chunk as it arrives.
  */
-async function downloadEngine(onProgress: (got: number) => void): Promise<Response> {
+async function fetchAll(url: string, onBytes: (n: number) => void, fresh = false): Promise<Uint8Array> {
   const ctl = new AbortController();
-  let timer = setTimeout(() => ctl.abort(new StalledError("stalled")), STALL_MS);
+  let timer = setTimeout(() => ctl.abort(), STALL_MS);
   const alive = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => ctl.abort(new StalledError("stalled")), STALL_MS);
+    timer = setTimeout(() => ctl.abort(), STALL_MS);
   };
-  const res = await fetch(wasmUrl, { signal: ctl.signal }).catch((err) => {
+  try {
+    // After a failed try, skip the browser cache: it may hold a wrong copy.
+    const res = await fetch(url, { signal: ctl.signal, cache: fresh ? "reload" : "default" });
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+    if (/text\/html/.test(res.headers.get("content-type") || "")) throw new Error("got a page instead of the file");
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      alive();
+      chunks.push(value);
+      size += value.byteLength;
+      onBytes(value.byteLength);
+    }
+    const out = new Uint8Array(size);
+    let at = 0;
+    for (const c of chunks) {
+      out.set(c, at);
+      at += c.byteLength;
+    }
+    return out;
+  } finally {
     clearTimeout(timer);
-    throw ctl.signal.aborted ? new StalledError("stalled") : err;
-  });
-  if (!res.ok || !res.body) {
-    clearTimeout(timer);
-    throw new Error(`Could not download the Relate engine (HTTP ${res.status}).`);
   }
-  alive();
+}
+
+async function sha16(bytes: Uint8Array): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
+  return Array.from(d.subarray(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * fetchAll with retries and a growing pause; progress for a failed try is taken back.
+ * With an expected checksum, a part that does not match counts as a failed try.
+ */
+async function fetchWithRetry(url: string, onBytes: (n: number) => void, onRetry: (attempt: number) => void, sha?: string): Promise<Uint8Array> {
+  for (let attempt = 1; ; attempt++) {
+    let got = 0;
+    try {
+      const bytes = await fetchAll(
+        url,
+        (n) => {
+          got += n;
+          onBytes(n);
+        },
+        attempt > 1,
+      );
+      if (sha && (await sha16(bytes)) !== sha) throw new Error("the file arrived damaged");
+      return bytes;
+    } catch (err) {
+      onBytes(-got);
+      if (attempt >= ATTEMPTS) throw err;
+      onRetry(attempt + 1);
+      await sleep(Math.min(8000, 1000 * 2 ** (attempt - 1)));
+    }
+  }
+}
+
+/**
+ * Download the engine's parts, a few at a time, each retried on its own, then join and
+ * decompress them for the compiler. Finished parts are cached by the browser, so after a
+ * reload only the missing ones are fetched.
+ */
+async function downloadEngine(progress: (step: string, pct: number) => void): Promise<Response> {
   let got = 0;
-  const counted = res.body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, out) {
-        got += chunk.byteLength;
-        alive();
-        onProgress(got);
-        out.enqueue(chunk);
-      },
-      flush() {
-        clearTimeout(timer);
-      },
-    }),
-  );
-  return new Response(counted, { headers: { "Content-Type": "application/wasm" } });
+  let note = "";
+  let shown = -1;
+  const report = () => {
+    const share = Math.min(1, got / PARTS.gzBytes);
+    const whole = Math.floor(share * 100);
+    if (whole === shown && !note) return;
+    shown = whole;
+    progress(`Downloading the Relate engine: ${(got / 1e6).toFixed(1)} of ${(PARTS.gzBytes / 1e6).toFixed(1)} MB${note}`, 4 + 36 * share);
+  };
+  const parts: Uint8Array[] = new Array(PARTS.urls.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < PARTS.urls.length) {
+      const i = next++;
+      parts[i] = await fetchWithRetry(
+        PARTS.urls[i],
+        (n) => {
+          got += n;
+          report();
+        },
+        (attempt) => {
+          note = ` · a part did not arrive, retrying (try ${attempt} of ${ATTEMPTS})`;
+          report();
+          note = "";
+        },
+        PARTS.sha[i],
+      );
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: Math.min(AT_ONCE, PARTS.urls.length) }, worker));
+  } catch {
+    throw new Error("The connection kept dropping while the Relate engine downloaded. Reload to continue: the parts that already arrived are kept.");
+  }
+  progress("Starting the Relate engine (WebAssembly)", 40);
+  const joined = new Blob(parts as BlobPart[]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(joined, { headers: { "Content-Type": "application/wasm" } });
 }
 
 function startEngine(progress: (step: string, pct: number) => void): Promise<void> {
   if (engine) return engine;
-  let shown = -1;
-  const onBytes = (got: number) => {
-    const pct = WASM_BYTES ? Math.min(1, got / WASM_BYTES) : 0;
-    const whole = Math.floor(pct * 100);
-    if (whole === shown) return;
-    shown = whole;
-    progress(WASM_BYTES ? `Downloading the Relate engine (WebAssembly): ${whole}%` : `Downloading the Relate engine: ${(got / 1e6).toFixed(1)} MB`, 4 + 36 * pct);
-  };
   engine = (async () => {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        await init({ module_or_path: downloadEngine(onBytes) });
-        return;
-      } catch (err) {
-        const stalled = err instanceof StalledError || (err as Error)?.name === "AbortError";
-        if (stalled && attempt < 2) {
-          shown = -1;
-          progress("The download stopped; trying again", 4);
-          continue;
-        }
-        throw new Error(stalled ? "The Relate engine download stopped receiving data. Check the connection and reload." : (err as Error)?.message || String(err));
-      }
-    }
+    await init({ module_or_path: await downloadEngine(progress) });
   })();
   engine.catch(() => {
     engine = null;
   });
   return engine;
+}
+
+/** Download and parse the demo graph, retrying a dropped connection. */
+async function downloadGraph(url: string): Promise<GraphFile> {
+  const bytes = await fetchWithRetry(url, () => undefined, () => undefined).catch(() => {
+    throw new Error("The connection kept dropping while the publication graph downloaded. Reload to try again.");
+  });
+  return JSON.parse(new TextDecoder().decode(bytes)) as GraphFile;
 }
 
 function exec(db: RelateDb, cypher: string, params?: unknown) {
@@ -177,13 +244,10 @@ async function load(name: DbName, source: { url: string } | { graph: GraphFile }
   const progress = (step: string, pct: number) => raw(step, pct >= 14 ? 40 + ((pct - 14) * 60) / 86 : pct);
 
   progress("Starting the Relate engine (WebAssembly)", 4);
-  // Download the graph while the engine compiles, not after.
+  // Download the graph while the engine downloads and compiles, not after.
   const download =
     "url" in source
-      ? fetch(source.url).then(async (res) => {
-          if (!res.ok) throw new Error(`Could not download the graph (${res.status}).`);
-          return (await res.json()) as GraphFile;
-        })
+      ? downloadGraph(source.url)
       : Promise.resolve(source.graph);
   download.catch(() => undefined);
   await startEngine(raw);
