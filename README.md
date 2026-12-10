@@ -111,7 +111,7 @@ For a real conference, journal or grant committee: switch to **Your committee** 
 
 Header names are matched loosely (`Paper ID`, `paper_id` and `id` all work), files saved from Excel or Google Sheets work, and bids accept OpenReview's words (Very High … Very Low). Templates and the sample files ([`app/public/samples/`](app/public/samples/), built by [`data/make_sample.py`](data/make_sample.py)) are on the page. **Try the sample files** runs the live OpenAlex lookups like any upload; if the visitor's network has used up OpenAlex's free daily allowance, it loads the same sample as built earlier by the same code (`npm run sample-snapshot`, [`scripts/sample-snapshot.ts`](scripts/sample-snapshot.ts)) and says so, so the sample always works.
 
-**Where your data goes.** The files are parsed in the browser and never uploaded. Only ORCID iDs and OpenAlex ids are sent, to `api.openalex.org`. Topic matching uses TF-IDF vectors computed in the browser, so no paper text goes to an AI service. The built graph is kept in this browser's IndexedDB so it survives a reload; **Save committee file** downloads it and **Remove my data** deletes it. Ask the graph is the one exception: your question and the facts it looks up are sent to Workers AI (not stored), under a separate system prompt for real committees.
+**Where your data goes.** The files are parsed in the browser and never uploaded. Only ORCID iDs and OpenAlex ids are sent, to `api.openalex.org`. Topic matching uses TF-IDF vectors computed in the browser, so no paper text goes to an AI service. The built graph is kept in this browser's IndexedDB so it survives a reload; **Save committee file** downloads it and **Remove my data** deletes it. Ask the graph is the one exception: your question and the facts it looks up are sent to Workers AI (not stored), or to the provider of your own key if you set one in **Settings**, under a separate system prompt for real committees.
 
 **Where the files come from.** The page is served by the Worker on workers.dev. Some networks reach workers.dev through a distant Cloudflare location: in tests from Indian ISPs (Airtel, Jio), requests went to Paris, Singapore or Newark and some timed out, while the same networks reached Cloudflare Pages in their own city. So the build is also deployed, without the page, to a Pages project (`fair-reviewer-assets.pages.dev`), and the page loads its code, styles, the demo graph and the engine from there. If that copy fails, or has not started the app after 8 seconds, the page loads the same files from workers.dev ([`app/asset-host.ts`](app/asset-host.ts)). The Relate engine (9.5 MB of WebAssembly, 3.5 MB gzipped) comes as nine parts that are retried on their own and cached for a year; if they are slow, the same file is also fetched from the `@relate/relate-wasm` npm package on jsDelivr and used only if its SHA-256 matches this build. No data is sent with any of these files.
 
@@ -133,7 +133,7 @@ The site has three parts: a short landing page (`/`), the dashboard (`/app`) and
 
 | Dashboard screen | What you see |
 |---|---|
-| **Ask the graph** (home) | The question box, suggested questions and the three most important alerts. The assistant (gpt-oss-120b on Cloudflare Workers AI) can only learn facts through graph tools and must cite them; every citation is re-checked. Beside it: why the usual check and a general chatbot fall short, each with an example you can ask in one click. |
+| **Ask the graph** (home) | The question box, suggested questions and the three most important alerts. The assistant (gpt-oss-120b on Cloudflare Workers AI, or your own OpenAI, Anthropic, Gemini or OpenRouter key via **Settings**) can only learn facts through graph tools and must cite them; every citation is re-checked. Beside it: why the usual check and a general chatbot fall short, each with an example you can ask in one click. |
 | **Overview** | "Needs your attention": the ring, the conflicted assignments made the usual way and the co-author conflicts nobody reported, each one click from its proof. Headline counts and the usual way vs. Fair Reviewer. |
 | **Conflicts** | All 2,736 reviewer-paper pairs checked with five rules. Filter by rule or "nobody declared it", a reviewer-by-paper conflict map, and an evidence panel per conflict: plain sentences, the subgraph, the publications (linked to OpenAlex) and the exact Cypher. A policy panel changes the windows (co-authored within N years, same institution within N years, at least K shared co-authors) and re-runs every rule live. |
 | **Assignment** | Three reviewers per paper, at most four papers per reviewer, best topic match first, no conflicts. For each paper: who topic matching alone would pick (with their conflicts), who Fair Reviewer assigns and why, and the strong matches that were kept off. CSV export of the assignment and of all conflicts. |
@@ -257,6 +257,8 @@ The assistant is meant to make the graph easier to question, not to replace it. 
 ![Ask the graph](docs/img/ask.png)
 
 The model is `@cf/openai/gpt-oss-120b` on Cloudflare Workers AI (`@cf/zai-org/glm-4.7-flash` as fallback). A typical question takes 2 to 6 seconds and costs about $0.001.
+
+**Use your own AI key.** **Settings** in the dashboard header switches Ask the graph to your own OpenAI, Anthropic, Google Gemini or OpenRouter key. **Check key** lists the models the key can use; pick one that supports tool calls. The browser then calls the provider directly ([`app/src/agent/providers.ts`](app/src/agent/providers.ts)) with the same system prompt and the same eight tools as the hosted model ([`shared/agent-spec.ts`](shared/agent-spec.ts)), and the tools still run against the graph in your tab, so citations are re-checked the same way. The key is kept in the tab (or on the device, if you tick **Remember**), is sent only to that provider, and never reaches Fair Reviewer's server; usage is billed to your account and is not limited by the daily $5 cap. Gemini calls are sent with `store: false`.
 
 ## Use the graph outside the app (CLI, Python, MCP)
 
@@ -389,7 +391,7 @@ flowchart LR
 ```text
 app/                 React + Vite front end
   src/graph/         Relate worker, loader, analysis, evidence paths
-  src/agent/         the AI tools and agent loop
+  src/agent/         the AI tools, agent loop, and own-key providers and settings
   src/ledger/        the audit ledger, written into the graph
   src/pages/         the landing page and the brief for judges
   src/dashboard/     Overview, Conflicts, Assign, Ring, Ask, Query (Cypher console), Audit
@@ -399,6 +401,7 @@ app/                 React + Vite front end
   public/samples/    the sample committee for "Your committee"
   public/data/       graphlearn-2027.json, the graph the browser loads
 worker/src/          Cloudflare Worker: API, budget guard, validation, OpenAlex proxy
+shared/              the assistant's system prompts and tool definitions (Worker and browser)
 queries/             every Cypher query, shared by the app and scripts/verify.py
 data/                dataset builder (OpenAlex + synthetic layer), conference.rl
 scripts/verify.py    end-to-end check of the graph with the app's own queries

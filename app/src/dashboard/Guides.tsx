@@ -123,7 +123,7 @@ export function OwnGuide({ open, onClose, onSample }: { open: boolean; onClose: 
         <LockKeyhole size={15} className="mt-0.5 shrink-0 text-foreground" />
         <span>
           <span className="font-medium text-foreground">Your files never leave this browser.</span> Only ORCID iDs and OpenAlex ids are sent to OpenAlex, a public database. The graph is kept in this
-          browser only, and "Remove my data" deletes it. If you use Ask the graph, your question and the facts it looks up are sent to Cloudflare Workers AI and not stored.
+          browser only, and "Remove my data" deletes it. If you use Ask the graph, your question and the facts it looks up are sent to Cloudflare Workers AI and not stored, or to your own AI provider if you add a key in Settings.
         </span>
       </div>
     </Modal>

@@ -455,7 +455,7 @@ export default function Setup({ onGuide, sample = 0 }: { onGuide: () => void; sa
               <p><span className="font-medium text-foreground">Your files</span> are read in this browser and never uploaded.</p>
               <p><span className="font-medium text-foreground">OpenAlex</span> receives only ORCID iDs and OpenAlex ids, to look up public publication records.</p>
               <p><span className="font-medium text-foreground">The graph</span> is built and queried in this tab by Relate, and kept in this browser so it survives a reload. Remove it any time.</p>
-              <p><span className="font-medium text-foreground">Ask the graph</span> sends your question and the facts it looks up to Cloudflare Workers AI. Nothing is stored. Everything else works without it.</p>
+              <p><span className="font-medium text-foreground">Ask the graph</span> sends your question and the facts it looks up to Cloudflare Workers AI (nothing is stored), or to your own AI provider if you add a key in Settings. Everything else works without it.</p>
             </CardBody>
           </Card>
           <Card>

@@ -1,7 +1,7 @@
 # Used by both copies of the build: the Worker on workers.dev and the Cloudflare Pages copy.
 # The build fills in the Pages origin and the hash of the page's inline loader (app/asset-host.ts).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' __ASSET_ORIGIN__ __LOADER_HASH__ 'wasm-unsafe-eval'; worker-src 'self' __ASSET_ORIGIN__ blob:; style-src 'self' __ASSET_ORIGIN__ 'unsafe-inline'; img-src 'self' __ASSET_ORIGIN__ data: blob:; font-src 'self' __ASSET_ORIGIN__; connect-src 'self' __ASSET_ORIGIN__ https://api.openalex.org https://cdn.jsdelivr.net; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' __ASSET_ORIGIN__ __LOADER_HASH__ 'wasm-unsafe-eval'; worker-src 'self' __ASSET_ORIGIN__ blob:; style-src 'self' __ASSET_ORIGIN__ 'unsafe-inline'; img-src 'self' __ASSET_ORIGIN__ data: blob:; font-src 'self' __ASSET_ORIGIN__; connect-src 'self' __ASSET_ORIGIN__ https://api.openalex.org https://cdn.jsdelivr.net https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://openrouter.ai; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin

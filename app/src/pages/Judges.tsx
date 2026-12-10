@@ -276,7 +276,8 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
                 ["Publication graph (people, papers, co-authorship)", "Relate, in memory, in a Web Worker", "No"],
                 ["Conflicts, assignments, ring analysis", "computed in the browser", "No; exports are downloads you start"],
                 ["Audit log (decisions, AI runs)", "the same graph, plus localStorage", "No"],
-                ["Your AI question and compact tool results", "sent to the Worker, then Workers AI", "Yes, only these; not logged or stored by the app"],
+                ["Your AI question and compact tool results", "sent to the Worker, then Workers AI; with your own key (Settings), straight from the browser to that provider", "Yes, only these; not logged or stored by the app"],
+                ["Your own AI API key, if you add one", "this tab, or this browser if you tick Remember", "Only to the provider you chose"],
                 ["Live researcher lookup", "sent from the browser straight to OpenAlex", "The name you search"],
                 ["Your committee: papers.csv, reviewers.csv, pairs.csv", "read and parsed in the browser", "No; titles, abstracts, bids and scores never leave"],
                 ["Your committee: publication lookups", "sent from the browser straight to OpenAlex", "ORCID iDs and OpenAlex ids only"],
@@ -302,7 +303,8 @@ RETURN r.id AS reviewer, s.id AS submission, a.id AS author, via`}
             <H2 id="ai" kicker="Grounded AI">An assistant that cannot make things up quietly</H2>
             <P>
               The model (gpt-oss-120b on Workers AI) never sees the graph and never writes Cypher. It can only call eight tools that run in the browser. Every fact a tool returns carries an
-              evidence id with its own Cypher re-check, and the app re-runs that check for each citation in the answer.
+              evidence id with its own Cypher re-check, and the app re-runs that check for each citation in the answer. To try another model, open Settings in the dashboard and paste
+              your own OpenAI, Anthropic, Google Gemini or OpenRouter key: the browser calls that provider directly with the same prompt and tools, and the key never reaches this server.
             </P>
             <div className="mt-6">
               <Flow

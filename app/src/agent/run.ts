@@ -1,19 +1,28 @@
 /**
- * The agent loop. The model runs on Cloudflare Workers AI behind /api/agent;
- * tools run here, against the graph in this tab.
+ * The agent loop. The model runs on Cloudflare Workers AI behind /api/agent, or at the
+ * visitor's own provider when they set an API key (providers.ts); either way the tools run
+ * here, against the graph in this tab.
  */
 import { EvidenceRegistry, TOOL_IMPLS, type ToolContext } from "./tools";
 import { newId, record } from "../ledger/ledger";
+import { AgentError, ownModelTurn } from "./providers";
+import { activeAi, PROVIDERS } from "./settings";
+
+export { AgentError };
 
 export interface ToolCall {
   id: string;
   type: "function";
   function: { name: string; arguments: string };
 }
-/** Assistant turns carry the Worker's signature and must be sent back unchanged. */
+/**
+ * Assistant turns from Workers AI carry the Worker's signature and must be sent back unchanged.
+ * Turns from the visitor's own provider carry no signature, and may carry the provider's own
+ * form of the turn (raw) to replay.
+ */
 export type ChatMessage =
   | { role: "user"; content: string }
-  | { role: "assistant"; content: string; tool_calls?: ToolCall[]; sig: string }
+  | { role: "assistant"; content: string; tool_calls?: ToolCall[]; sig?: string; raw?: unknown }
   | { role: "tool"; tool_call_id: string; content: string };
 
 export interface Step {
@@ -42,17 +51,24 @@ export interface AgentAnswer {
   remainingUsd: number;
 }
 
-export class AgentError extends Error {
-  constructor(public code: string, message: string) {
-    super(message);
-  }
-}
-
 const MAX_ROUNDS = 8;
 const MAX_TOOL_CHARS = 6_500;
 
-/** mode picks one of the Worker's two fixed system prompts: the demo conference, or the chair's own committee. */
-async function callModel(messages: ChatMessage[], mode: "demo" | "own", signal?: AbortSignal) {
+interface ModelReply {
+  message: { content: string; tool_calls: ToolCall[]; sig?: string; raw?: unknown };
+  model: string;
+  costUsd: number;
+  remainingUsd: number;
+}
+
+/** mode picks one of the two fixed system prompts: the demo conference, or the chair's own committee. */
+async function callModel(messages: ChatMessage[], mode: "demo" | "own", signal?: AbortSignal): Promise<ModelReply> {
+  const ai = activeAi();
+  if (ai.provider !== "cloudflare") {
+    const r = await ownModelTurn(ai.provider, ai.key, ai.model, mode, messages, signal);
+    // Billed to the visitor's account; the app does not know their price.
+    return { message: { content: r.content, tool_calls: r.tool_calls, raw: r.raw }, model: `${PROVIDERS[ai.provider].label} · ${r.model}`, costUsd: 0, remainingUsd: 0 };
+  }
   const res = await fetch("/api/agent", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -63,7 +79,7 @@ async function callModel(messages: ChatMessage[], mode: "demo" | "own", signal?:
   if (!res.ok || !body) {
     throw new AgentError(body?.error?.code || `http-${res.status}`, body?.error?.message || "The AI service is not reachable.");
   }
-  return body as { message: { content: string; tool_calls: ToolCall[]; sig: string }; model: string; costUsd: number; remainingUsd: number };
+  return body as ModelReply;
 }
 
 function compact(value: unknown): string {
@@ -133,7 +149,7 @@ export async function ask(
         .replace(/\u2264/g, "<=")
         .trim() || "I could not find an answer in the graph.";
       // A turn that still asked for tools cannot be replayed without its results.
-      const turn: ChatMessage | null = calls.length ? null : { role: "assistant", content: raw, sig: reply.message.sig };
+      const turn: ChatMessage | null = calls.length ? null : { role: "assistant", content: raw, sig: reply.message.sig, raw: reply.message.raw };
       if (turn) messages.push(turn);
       const citations: Citation[] = [];
       for (const ref of citedRefs(text)) {
@@ -163,7 +179,7 @@ export async function ask(
       return { answer, messages, steps };
     }
 
-    messages.push({ role: "assistant", content: reply.message.content || "", tool_calls: calls, sig: reply.message.sig });
+    messages.push({ role: "assistant", content: reply.message.content || "", tool_calls: calls, sig: reply.message.sig, raw: reply.message.raw });
     for (const call of calls) {
       const t0 = performance.now();
       let args: Record<string, unknown> = {};

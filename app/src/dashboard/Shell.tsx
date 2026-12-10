@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import {
-  BookOpen, CircleHelp, Database, FlaskConical, LayoutGrid, ListChecks, Menu, MessageSquare, Orbit, ScrollText, ShieldAlert, Terminal, X,
+  BookOpen, CircleHelp, Database, FlaskConical, LayoutGrid, ListChecks, Menu, MessageSquare, Orbit, ScrollText, Settings, ShieldAlert, Terminal, X,
 } from "lucide-react";
+import { activeAi, aiLabel, setAiSettingsOpen, useAiSettings } from "../agent/settings";
+import { AiSettingsDialog } from "./AiSettings";
 import { useData, type Mode } from "../state/data";
 import { href, navigate } from "../lib/router";
 import { Logo } from "../components/Logo";
@@ -131,6 +133,7 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
   const { mode, setMode, start, restoreOwn, slots } = data;
   const [open, setOpen] = useState(false);
   const [guide, setGuide] = useState<Mode | null>(null);
+  const ai = useAiSettings();
   const [sample, setSample] = useState(0);
 
   useEffect(prefetchPages, []);
@@ -276,6 +279,10 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
             <Button variant="ghost" size="sm" onClick={() => setGuide(mode)} aria-label={mode === "demo" ? "About this demo" : "How to use your own data"}>
               <CircleHelp size={15} /> <span className="hidden sm:inline">Guide</span>
             </Button>
+            <Button variant="ghost" size="sm" onClick={() => setAiSettingsOpen(true)} aria-label="Settings" title={`Ask the graph uses ${aiLabel(ai)}`}>
+              <Settings size={15} /> <span className="hidden sm:inline">Settings</span>
+              {activeAi(ai).provider !== "cloudflare" && <span className="h-1.5 w-1.5 rounded-full bg-clean" aria-hidden />}
+            </Button>
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8 md:px-8">
@@ -308,6 +315,7 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
             : undefined
         }
       />
+      <AiSettingsDialog />
     </div>
   );
 }

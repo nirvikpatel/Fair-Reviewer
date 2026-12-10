@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUp, CircleCheck, CircleX, MessageSquare, RotateCcw } from "lucide-react";
+import { ArrowRight, ArrowUp, CircleCheck, CircleX, MessageSquare, RotateCcw, Settings } from "lucide-react";
 import { useReady, type Analysis } from "../state/data";
 import { fetchPeople, type BaseData } from "../graph/analysis";
 import { USUAL_CHECK } from "../components/WhyGraph";
@@ -7,6 +7,7 @@ import { attentionItems, type AttentionItem } from "./attention";
 import { Badge, Button, PageHeader, Spinner, cx } from "../components/ui";
 import { ask, AgentError, BARE_RE, CITATION_RE, expandCitation, type AgentAnswer, type ChatMessage, type Step } from "../agent/run";
 import { EvidenceRegistry, TOOL_LABELS } from "../agent/tools";
+import { activeAi, PROVIDERS, setAiSettingsOpen, useAiSettings } from "../agent/settings";
 
 interface Turn {
   question: string;
@@ -14,6 +15,14 @@ interface Turn {
   answer?: AgentAnswer;
   error?: { code: string; message: string };
 }
+
+/** "gpt-oss-120b · Workers AI" for the hosted model; own-key answers already read "OpenAI · gpt-x". */
+function modelLabel(model: string): string {
+  return model.startsWith("@cf/") ? `${model.split("/").pop()} · Workers AI` : model;
+}
+
+/** Errors the visitor can fix by choosing another model or key. */
+const SETTINGS_ERRORS = /^(budget|ip-quota|ai-disabled|model-error|rate-limited|not-configured|provider-.*|http-(429|5\d\d))$/;
 
 const DEMO_SUGGESTIONS = [
   "Is there a collusion ring on the committee? Explain the evidence.",
@@ -148,6 +157,7 @@ function AssistantTurn({ t, running }: { t: Turn; running: boolean }) {
                 {showSteps ? "Hide" : "Show"} how it found this ({t.steps.length} graph step{t.steps.length > 1 ? "s" : ""})
               </button>
             )}
+            {t.answer.model && <span className="ml-auto font-mono text-xs">{modelLabel(t.answer.model)}</span>}
           </div>
           {showSteps && <div className="mt-3 rounded-lg bg-subtle p-3"><StepsList steps={t.steps} /></div>}
         </>
@@ -156,6 +166,11 @@ function AssistantTurn({ t, running }: { t: Turn; running: boolean }) {
         <div className="text-sm">
           <div className="font-medium">The assistant could not answer this time.</div>
           <div className="mt-1 text-muted-foreground">{t.error.message} Everything else in the dashboard works without it.</div>
+          {SETTINGS_ERRORS.test(t.error.code) && (
+            <Button size="sm" className="mt-3" onClick={() => setAiSettingsOpen(true)}>
+              <Settings size={14} /> {t.error.code.startsWith("provider-") ? "Check your key in Settings" : "Use your own API key"}
+            </Button>
+          )}
         </div>
       )}
     </div>
@@ -285,6 +300,10 @@ export default function Ask({ query }: { query: URLSearchParams }) {
   const attention = useMemo(() => attentionItems(base, analysis, policy, info), [base, analysis, policy, info]);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [history, setHistory] = useState<ChatMessage[]>([]);
+  const ai = useAiSettings();
+  const current = activeAi(ai);
+  /** Which model wrote the history: a follow-up only reuses it with the same model. */
+  const historyBy = useRef("");
   const [input, setInput] = useState("");
   const [running, setRunning] = useState(false);
   const registry = useRef(new EvidenceRegistry());
@@ -302,12 +321,15 @@ export default function Ask({ query }: { query: URLSearchParams }) {
     setRunning(true);
     const idx = turns.length;
     setTurns((t) => [...t, { question, steps: [] }]);
+    const by = `${current.provider}:${current.model}`;
+    const past = historyBy.current === by ? history : [];
     try {
-      const { answer } = await ask(question, history, { base, analysis, policy }, registry.current, (steps) =>
+      const { answer } = await ask(question, past, { base, analysis, policy }, registry.current, (steps) =>
         setTurns((t) => t.map((x, i) => (i === idx ? { ...x, steps } : x))),
       );
       setTurns((t) => t.map((x, i) => (i === idx ? { ...x, answer } : x)));
-      setHistory((h): ChatMessage[] => (answer.turn ? [...h, { role: "user" as const, content: question }, answer.turn].slice(-6) : h));
+      historyBy.current = by;
+      setHistory((): ChatMessage[] => (answer.turn ? [...past, { role: "user" as const, content: question }, answer.turn].slice(-6) : past));
     } catch (e) {
       const err = e instanceof AgentError ? { code: e.code, message: e.message } : { code: "error", message: (e as Error).message };
       setTurns((t) => t.map((x, i) => (i === idx ? { ...x, error: err } : x)));
@@ -344,9 +366,16 @@ export default function Ask({ query }: { query: URLSearchParams }) {
         </Button>
       </div>
       <p className="mt-2 text-center text-xs text-muted-foreground">
-        {base.mode === "own"
-          ? "Runs on Cloudflare Workers AI. Your question and the facts it looks up (names, paper titles) are sent and not stored; the graph stays in your browser."
-          : "Runs on Cloudflare Workers AI. Questions and small tool results are sent; the graph stays in your browser."}
+        {current.provider === "cloudflare"
+          ? base.mode === "own"
+            ? "Runs on Cloudflare Workers AI. Your question and the facts it looks up (names, paper titles) are sent and not stored; the graph stays in your browser."
+            : "Runs on Cloudflare Workers AI. Questions and small tool results are sent; the graph stays in your browser."
+          : base.mode === "own"
+            ? `Runs on your ${PROVIDERS[current.provider].label} key (${current.model}), straight from this browser. Your question and the facts it looks up (names, paper titles) go to ${PROVIDERS[current.provider].label}; the graph stays in your browser.`
+            : `Runs on your ${PROVIDERS[current.provider].label} key (${current.model}), straight from this browser. Questions and small tool results go to ${PROVIDERS[current.provider].label}; the graph stays in your browser.`}{" "}
+        <button type="button" className="font-medium text-foreground underline-offset-4 hover:underline" onClick={() => setAiSettingsOpen(true)}>
+          {current.provider === "cloudflare" ? "Use your own API key" : "Change"}
+        </button>
       </p>
     </form>
   );
