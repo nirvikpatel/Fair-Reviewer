@@ -240,6 +240,7 @@ npm ci
 npm run dev                         # http://localhost:5173
 
 # Everything, as it runs on Cloudflare (Worker + static assets):
+cp .dev.vars.example .dev.vars      # then set AGENT_SECRET to 32+ random characters
 npm run build
 npx wrangler dev                    # http://localhost:8787 (the AI needs `npx wrangler login`)
 ```
@@ -248,9 +249,9 @@ npx wrangler dev                    # http://localhost:8787 (the AI needs `npx w
 
 ```bash
 npx wrangler login
+python3 -c "import secrets; print(secrets.token_urlsafe(36), end='')" | npx wrangler secret put AGENT_SECRET   # required
 npm run deploy                                  # builds the app, deploys Worker + assets
-npx wrangler secret put OPENALEX_API_KEY        # optional: a free OpenAlex key for live lookups
-npx wrangler secret put IP_SALT                 # optional: salt for hashed per-visitor quotas
+npx wrangler secret put OPENALEX_API_KEY        # optional: server-side, cached OpenAlex lookups
 ```
 
 **Rebuild the dataset**
@@ -294,8 +295,9 @@ flowchart LR
 ```
 
 - **Data stays local.** The graph and every query run in the browser. The AI receives only the question and the compact tool results it asks for.
-- **Hard $5/day AI cap.** A Durable Object reserves the worst-case cost of each model call before it runs (input bytes as an upper bound on tokens, plus `max_tokens`) and settles it with the real cost Workers AI reports. A call that could cross the cap is refused, so the cap holds even under concurrent requests. The configured value cannot exceed $5. Per-visitor daily quotas use a salted hash of the IP, never the raw address.
-- **Locked-down API.** The Worker fixes the system prompt and tool list (the browser cannot change them), validates every message, caps sizes and tool rounds, rejects cross-origin requests, and rate-limits per visitor. Errors never echo internals.
+- **Hard $5/day AI cap.** A Durable Object reserves the worst-case cost of each model call before it runs (input bytes as an upper bound on tokens, plus `max_tokens`) and settles it with the real cost Workers AI reports. A call that could cross the cap (minus a 5% margin) is refused, so the cap holds even under concurrent requests. The configured value cannot exceed $5.
+- **No single visitor can drain it.** Each visitor (a keyed hash of the IP, IPv6 grouped by /64, never the raw address) gets a daily dollar allowance ($0.30 by default) and a call limit, plus per-minute rate limits.
+- **Not a free chatbot.** The Worker fixes the system prompt and tool list, and it signs every assistant turn it returns (HMAC-SHA256). The browser can replay the model's real turns for follow-up questions but cannot write its own, tool results must be JSON objects, and sizes, tool names and tool rounds are capped. Cross-origin requests are refused and errors never echo internals.
 - **Prompt-injection aware.** Paper titles and names come from outside data, so the system prompt tells the model to treat tool output as data, and every claim is re-checked against the graph anyway.
 - **Strict browser headers.** Content-Security-Policy allows scripts only from the site itself (`'wasm-unsafe-eval'` for the engine, no inline scripts, no third parties), plus HSTS, `X-Frame-Options: DENY`, `nosniff` and a restrictive Permissions-Policy ([`app/public/_headers`](app/public/_headers)).
 - **Secrets stay server-side.** The OpenAlex key, if set, is a Worker secret; CSV exports guard against spreadsheet formula injection.
@@ -324,7 +326,7 @@ wrangler.jsonc       Cloudflare config: assets, AI, Durable Object, rate limits,
 - **Signals, not verdicts.** A ring alert asks for human review. The planted ring shows the pattern; a real ring may be looser, which is why the app shows four separate signals.
 - **Live-added reviewers** get hidden ties only through people already in the graph.
 - **Size.** Relate holds the graph in memory; a few hundred thousand nodes is comfortable in a browser tab. A full NeurIPS-scale committee would run from the `.rl` file on a laptop instead.
-- **Live lookups without a key** use each visitor's own free OpenAlex allowance (about 100 searches a day).
+- **Live lookups without a key** go straight from the visitor's browser to OpenAlex and use their own free allowance (about 100 searches a day). With `OPENALEX_API_KEY` set, they go through the Worker's cached proxy instead (60 lookups per visitor per day).
 
 ## Credits
 

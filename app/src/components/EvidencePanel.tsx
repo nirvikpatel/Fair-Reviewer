@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { BookOpen, CheckCircle2, ExternalLink, ShieldOff } from "lucide-react";
 import type { BaseData } from "../graph/analysis";
+import { isBlocked } from "../graph/analysis";
 import { conflictEvidence, type ConflictEvidence } from "../graph/evidence";
 import type { Conflict, Policy } from "../graph/model";
 import { RULES } from "../graph/model";
@@ -44,7 +45,11 @@ export function EvidencePanel({ c, base, policy }: { c: Conflict; base: BaseData
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge tone={c.severity === "hard" ? "hard" : "soft"}>{c.severity === "hard" ? "Blocks assignment" : "Review recommended"}</Badge>
+        {isBlocked(c, policy) ? (
+          <Badge tone={c.severity === "hard" ? "hard" : "soft"}>Blocks assignment under the current policy</Badge>
+        ) : (
+          <Badge tone="soft">Not blocking under the current policy: review recommended</Badge>
+        )}
         {c.rules.map((r) => (
           <RuleBadge key={r} rule={r} />
         ))}

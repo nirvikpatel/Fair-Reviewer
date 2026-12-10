@@ -139,9 +139,15 @@ export async function conflictEvidence(c: Conflict, base: BaseData, policy: Poli
       }
       const names = rows.map((m) => m.name);
       const more = h.via.length - names.length;
+      const direct = await graph.rows<{ last: number }>(
+        "MATCH (:Person {id: $r})-[c:COAUTHOR]-(:Person {id: $a}) RETURN max(c.lastYear) AS last",
+        { r: c.reviewer, a: h.author },
+      );
+      const last = direct[0]?.last;
+      const opener = last ? `${R} has not written with ${A} since ${last}` : `${R} never wrote with ${A}`;
       lines.push({
         rule: h.rule,
-        text: `${R} never wrote with ${A}, but both wrote with ${listText(names)}${more > 0 ? ` and ${more} more` : ""}.`,
+        text: `${opener}, but both wrote with ${listText(names)}${more > 0 ? ` and ${more} more` : ""} since ${params.sharedSince}.`,
       });
       cypher.push({ name: "conflict-shared-coauthors", params });
     } else if (h.rule === "DECLARED") {

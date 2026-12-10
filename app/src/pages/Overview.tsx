@@ -38,7 +38,7 @@ function RuleBreakdown({ stats }: { stats: AssignmentStats }) {
 }
 
 export default function Overview() {
-  const { base, analysis, info } = useReady();
+  const { base, analysis, info, policy } = useReady();
   const [ring, setRing] = useState<EvidenceGraph | null>(null);
   const topRing = analysis.rings[0];
 
@@ -164,7 +164,7 @@ export default function Overview() {
         <Stat label="Reviewer-paper conflicts" value={numbers.hard.toLocaleString()} tone="hard" icon={<ShieldAlert size={16} />}
           hint={`out of ${(base.reviewers.length * base.submissions.length).toLocaleString()} possible pairs`} />
         <Stat label="Hidden ties" value={numbers.soft.toLocaleString()} tone="soft" icon={<EyeOff size={16} />}
-          hint="never co-authors, but share 2+ co-authors" />
+          hint={`no recent paper together, but ${policy.minShared}+ shared co-authors`} />
         <Stat label="Co-author conflicts not declared" value={numbers.undeclaredCo} tone="hard" icon={<Users size={16} />}
           hint={`${numbers.declaredCo} were declared (simulated lists)`} />
         <Stat label="Real publications in the graph" value={base.counts.works.toLocaleString()} tone="fair" icon={<Globe2 size={16} />}

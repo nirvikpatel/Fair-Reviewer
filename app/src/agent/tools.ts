@@ -126,28 +126,35 @@ async function findEntity(ctx: ToolContext, args: Record<string, unknown>): Prom
 
 const REL_TYPES = ["COAUTHOR", "AFFILIATED", "SUBMITTED", "BID", "REVIEWED", "DECLARED_CONFLICT", "EXPERT_IN", "ANY"];
 
+const DETAIL_TYPES = new Set(["COAUTHOR", "AFFILIATED", "SUBMITTED", "BID", "REVIEWED", "DECLARED_CONFLICT", "EXPERT_IN"]);
+
 async function nextHops(ctx: ToolContext, args: Record<string, unknown>): Promise<ToolOutput> {
   const id = argId(args.node_id, "node_id");
   const type = REL_TYPES.includes(String(args.rel_type ?? "ANY")) ? String(args.rel_type ?? "ANY") : "ANY";
-  const rows = await graph.rows<{ type: string; out: boolean; id: string; name: string; labels: string[]; props: Record<string, unknown> }>(
-    `MATCH (n {id: $id})-[r]-(m)
-     WHERE ($type = 'ANY' AND NOT type(r) IN ['AUTHORED', 'FAVORED', 'ON', 'TOUCHED', 'ABOUT', 'CALLED', 'CITED']) OR type(r) = $type
-     RETURN type(r) AS type, startNode(r) = n AS out, m.id AS id, coalesce(m.name, m.title, m.id) AS name, labels(m) AS labels,
-            {lastYear: r.lastYear, firstYear: r.firstYear, count: r.count, level: r.level, score: r.score, works: r.works, papers: r.papers} AS props
-     LIMIT 400`,
-    { id, type },
+  // Count every relationship type first, then sample each type separately, so a
+  // busy type (hundreds of co-authors) never hides a small one (declared conflicts).
+  const counts = await graph.rows<{ type: string; n: number }>(
+    `MATCH (n {id: $id})-[r]-()
+     WHERE ($type = 'ANY' AND type(r) IN $types) OR type(r) = $type
+     RETURN type(r) AS type, count(r) AS n ORDER BY n DESC`,
+    { id, type, types: [...DETAIL_TYPES] },
   );
-  if (!rows.length) {
+  if (!counts.length) {
     return { result: { node: id, relationships: [], note: "No relationships of that type from this node." }, summary: "0 relationships", touched: [id] };
   }
-  const groups = new Map<string, typeof rows>();
-  for (const r of rows) groups.set(r.type, [...(groups.get(r.type) || []), r]);
   const from = ctx.base.people.get(id)?.name || ctx.base.submissionById.get(id)?.id || id;
   const result: Record<string, unknown> = { node: { id, name: from }, relationships: {} as Record<string, unknown> };
   const touched = [id];
-  for (const [t, list] of groups) {
-    list.sort((a, b) => Number(b.props.lastYear || b.props.score || 0) - Number(a.props.lastYear || a.props.score || 0));
-    const sample = list.slice(0, 8).map((r) => {
+  for (const { type: t, n } of counts) {
+    if (!DETAIL_TYPES.has(t)) continue;
+    const list = await graph.rows<{ id: string; name: string; labels: string[]; props: Record<string, unknown> }>(
+      `MATCH (n {id: $id})-[r:${t}]-(m)
+       RETURN m.id AS id, coalesce(m.name, m.title, m.id) AS name, labels(m) AS labels,
+              {lastYear: r.lastYear, firstYear: r.firstYear, count: r.count, level: r.level, score: r.score, works: r.works, papers: r.papers} AS props
+       ORDER BY coalesce(r.lastYear, r.score, r.works, 0) DESC, name LIMIT 8`,
+      { id },
+    );
+    const sample = list.map((r) => {
       touched.push(r.id);
       const detail =
         t === "COAUTHOR" ? `${r.props.count} paper(s) together, last in ${r.props.lastYear}`
@@ -161,30 +168,39 @@ async function nextHops(ctx: ToolContext, args: Record<string, unknown>): Promis
       ));
       return { id: r.id, name: r.name, kind: r.labels.filter((l) => l !== "Author").join("/"), detail: detail || undefined, evidence: ev };
     });
-    (result.relationships as Record<string, unknown>)[t] = { total: list.length, shown: sample };
+    (result.relationships as Record<string, unknown>)[t] = { total: n, shown: sample };
   }
-  return { result, summary: [...groups].map(([t, l]) => `${l.length} ${t}`).join(", "), touched };
+  return { result, summary: counts.map((c) => `${c.n} ${c.type}`).join(", "), touched };
 }
 
-function ruleCheck(rule: Rule, r: string, s: string, author: string, policy: Policy, year: number, via: string[], institution: string | null) {
-  const p = policyParams(policy, year);
-  switch (rule) {
-    case "AUTHOR":
-      return exists("MATCH (:Person {id: $r})-[x:SUBMITTED]->(:Submission {id: $s}) RETURN count(x) AS n", { r, s });
-    case "COAUTHOR":
-      return exists("MATCH (:Person {id: $r})-[c:COAUTHOR]-(:Person {id: $a}) WHERE c.lastYear >= $since RETURN count(c) AS n", { r, a: author, since: p.coauthorSince });
-    case "INSTITUTION":
-      return exists(
-        "MATCH (:Person {id: $r})-[x:AFFILIATED]->(:Institution {id: $i})<-[y:AFFILIATED]-(:Person {id: $a}) WHERE x.lastYear >= $since AND y.lastYear >= $since RETURN count(*) AS n",
-        { r, a: author, i: institution, since: p.institutionSince },
-      );
-    case "SHARED_COAUTHORS":
-      return exists("MATCH (:Person {id: $r})-[:COAUTHOR]-(m:Person)-[:COAUTHOR]-(:Person {id: $a}) WHERE m.id IN $via RETURN count(DISTINCT m) AS n", { r, a: author, via });
-    case "DECLARED":
-      return exists("MATCH (:Person {id: $r})-[d:DECLARED_CONFLICT]-(:Person {id: $a}) RETURN count(d) AS n", { r, a: author });
-    case "RING":
-      return exists("MATCH p = (:Reviewer {id: $r})-[:FAVORED]->{1,6}(:Reviewer {id: $r}) RETURN count(p) AS n", { r });
-  }
+/** Per-rule counts for one reviewer and one submission, under the current policy. */
+async function ruleCounts(r: string, s: string, policy: Policy, year: number): Promise<Record<Rule, number>> {
+  const p = { ...policyParams(policy, year), r, s };
+  const one = async (cypher: string) => Number((await graph.rows<{ n: number }>(cypher, p))[0]?.n || 0);
+  return {
+    AUTHOR: await one("MATCH (:Person {id: $r})-[x:SUBMITTED]->(:Submission {id: $s}) RETURN count(x) AS n"),
+    COAUTHOR: await one(
+      `MATCH (:Person {id: $r})-[c:COAUTHOR]-(a:Person)-[:SUBMITTED]->(:Submission {id: $s})
+       WHERE a.id <> $r AND c.lastYear >= $coauthorSince RETURN count(c) AS n`),
+    INSTITUTION: await one(
+      `MATCH (:Person {id: $r})-[x:AFFILIATED]->(:Institution)<-[y:AFFILIATED]-(a:Person)-[:SUBMITTED]->(:Submission {id: $s})
+       WHERE a.id <> $r AND x.lastYear >= $institutionSince AND y.lastYear >= $institutionSince RETURN count(*) AS n`),
+    SHARED_COAUTHORS: await one(
+      `MATCH (rv:Person {id: $r})-[c1:COAUTHOR]-(m:Person)-[c2:COAUTHOR]-(a:Person)-[:SUBMITTED]->(:Submission {id: $s})
+       WHERE a.id <> $r AND m <> rv AND m <> a AND c1.lastYear >= $sharedSince AND c2.lastYear >= $sharedSince
+         AND NOT EXISTS { MATCH (rv)-[c:COAUTHOR]-(a) WHERE c.lastYear >= $coauthorSince }
+       WITH a, count(DISTINCT m) AS shared WHERE shared >= $minShared RETURN count(a) AS n`),
+    DECLARED: await one(
+      `MATCH (:Person {id: $r})-[d:DECLARED_CONFLICT]-(a:Person)-[:SUBMITTED]->(:Submission {id: $s}) RETURN count(d) AS n`),
+    RING: await one(
+      `MATCH (a:Person)-[:SUBMITTED]->(:Submission {id: $s}) WHERE a.id <> $r
+       MATCH p = (rv:Reviewer {id: $r})-[:FAVORED]->{1,6}(rv)
+       WHERE any(n IN nodes(p) WHERE n = a) RETURN count(p) AS n`),
+  };
+}
+
+function ruleCheck(rule: Rule, r: string, s: string, policy: Policy, year: number) {
+  return async () => (await ruleCounts(r, s, policy, year))[rule] > 0;
 }
 
 async function checkConflict(ctx: ToolContext, args: Record<string, unknown>): Promise<ToolOutput> {
@@ -192,10 +208,43 @@ async function checkConflict(ctx: ToolContext, args: Record<string, unknown>): P
   const s = subId(args.submission_id);
   const sub = ctx.base.submissionById.get(s);
   if (!sub) throw new Error(`No submission ${s}`);
+  let person: { name: string; reviewer: boolean } | undefined = ctx.base.people.get(r);
+  if (!person) {
+    const [row] = await graph.rows<{ name: string }>("MATCH (p:Person {id: $r}) RETURN p.name AS name", { r });
+    if (!row) throw new Error(`No person ${r} in the graph; use find_entity first`);
+    person = { name: row.name, reviewer: false };
+  }
+  if (!person.reviewer) {
+    const isAuthor = sub.authors.includes(r);
+    const ev = ctx.evidence.add(
+      isAuthor ? `${person.name} is an author of ${s}, not a reviewer` : `${person.name} is not on the program committee`,
+      [r, s],
+      isAuthor
+        ? exists("MATCH (p:Person {id: $r})-[x:SUBMITTED]->(:Submission {id: $s}) WHERE NOT p:Reviewer RETURN count(x) AS n", { r, s })
+        : exists("MATCH (p:Person {id: $r}) WHERE NOT p:Reviewer RETURN count(p) AS n", { r }),
+    );
+    return {
+      result: {
+        person: personLabel(ctx, r),
+        submission: { id: s, title: sub.title },
+        isReviewer: false,
+        isAuthorOfThisSubmission: isAuthor,
+        note: isAuthor
+          ? `${person.name} wrote ${s}. Authors are not reviewers, so the question of a reviewing conflict does not arise. Say this plainly; do not say "no conflict".`
+          : `${person.name} is not on the program committee, so reviewing-conflict rules do not apply. Use connection_path to show how they are connected.`,
+        evidence: ev,
+      },
+      summary: isAuthor ? "author of this paper" : "not a reviewer",
+      touched: [r, s],
+    };
+  }
   const reviewer = personLabel(ctx, r);
   const c = ctx.analysis.conflicts.get(pairKey(r, s));
   if (!c) {
-    const ev = ctx.evidence.add(`No conflict rule fires for ${reviewer.name || r} and ${s} under the current policy`, [r, s], async () => !ctx.analysis.conflicts.has(pairKey(r, s)));
+    const ev = ctx.evidence.add(`No conflict rule fires for ${reviewer.name || r} and ${s} under the current policy`, [r, s], async () => {
+      const counts = await ruleCounts(r, s, ctx.policy, ctx.base.conferenceYear);
+      return Object.values(counts).every((n) => n === 0);
+    });
     return {
       result: { reviewer, submission: { id: s, title: sub.title }, conflict: false, rulesChecked: Object.values(RULES).map((x) => x.label), evidence: ev },
       summary: "no conflict",
@@ -205,7 +254,7 @@ async function checkConflict(ctx: ToolContext, args: Record<string, unknown>): P
   const ev = await conflictEvidence(c, ctx.base, ctx.policy);
   const findings = c.hits.map((h, i) => {
     const line = ev.lines.find((l) => l.rule === h.rule)?.text || RULES[h.rule].label;
-    const id = ctx.evidence.add(line, [r, s, h.author, ...h.via.slice(0, 4)], ruleCheck(h.rule, r, s, h.author, ctx.policy, ctx.base.conferenceYear, h.via, h.institution)!);
+    const id = ctx.evidence.add(line, [r, s, h.author, ...h.via.slice(0, 4)], ruleCheck(h.rule, r, s, ctx.policy, ctx.base.conferenceYear));
     return { rule: RULES[h.rule].label, severity: RULES[h.rule].severity, statement: line, evidence: id, n: i + 1 };
   });
   return {
@@ -279,7 +328,7 @@ async function suggestReviewers(ctx: ToolContext, args: Record<string, unknown>)
         evidence: ctx.evidence.add(
           `${ctx.base.people.get(n.id)?.name || n.id} is excluded from ${s}: ${c.rules.map((r) => RULES[r].label).join(", ")}`,
           [n.id, s, h.author],
-          ruleCheck(h.rule, n.id, s, h.author, ctx.policy, ctx.base.conferenceYear, h.via, h.institution)!,
+          ruleCheck(h.rule, n.id, s, ctx.policy, ctx.base.conferenceYear),
         ),
       };
     });
@@ -310,7 +359,15 @@ async function ringReport(ctx: ToolContext): Promise<ToolOutput> {
       evidence: ctx.evidence.add(
         `${g.submission}: ring members scored it ${g.ringAvg.toFixed(1)} on average, other reviewers ${g.othersAvg === null ? "none" : g.othersAvg.toFixed(1)}`,
         [g.submission],
-        exists("MATCH (:Submission {id: $s})<-[rv:REVIEWED]-(r:Reviewer) WHERE r.id IN $m AND rv.score >= 8 RETURN count(rv) AS n", { s: g.submission, m: ring.members }),
+        async () => {
+          const [row] = await graph.rows<{ ring: number | null; others: number | null }>(
+            `MATCH (:Submission {id: $s})<-[rv:REVIEWED]-(r:Reviewer)
+             RETURN avg(CASE WHEN r.id IN $m THEN rv.score END) AS ring, avg(CASE WHEN NOT r.id IN $m THEN rv.score END) AS others`,
+            { s: g.submission, m: ring.members },
+          );
+          const close = (a: number | null | undefined, b: number | null) => (a == null && b == null) || (a != null && b != null && Math.abs(a - b) < 0.05);
+          return close(row?.ring, g.ringAvg) && close(row?.others, g.othersAvg);
+        },
       ),
     }));
     const ties = ring.hiddenTies.filter((t) => t.sharedCoauthors.length).slice(0, 6).map((t) => ({

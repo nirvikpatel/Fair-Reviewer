@@ -38,7 +38,7 @@ function AnswerText({ text, citations, onCite }: { text: string; citations: Agen
     for (const m of s.matchAll(re)) {
       if (m.index! > last) parts.push(s.slice(last, m.index));
       const tok = m[0];
-      if (tok.startsWith("**")) parts.push(<strong key={`${key}-b${i++}`}>{tok.slice(2, -2)}</strong>);
+      if (tok.startsWith("**")) parts.push(<strong key={`${key}-b${i++}`}>{inline(tok.slice(2, -2), `${key}-b${i}`)}</strong>);
       else {
         for (const ref of tok.startsWith("[") ? expandCitation(tok.slice(1, -1)) : [tok]) {
           const c = byRef.get(ref);
@@ -174,7 +174,8 @@ export default function Ask() {
         setTurns((t) => t.map((x, i) => (i === idx ? { ...x, steps } : x))),
       );
       setTurns((t) => t.map((x, i) => (i === idx ? { ...x, answer } : x)));
-      setHistory((h): ChatMessage[] => [...h, { role: "user" as const, content: question }, { role: "assistant" as const, content: answer.text }].slice(-8));
+      // Keep only questions and the signed final answers; drop older pairs to stay small.
+      setHistory((h): ChatMessage[] => (answer.turn ? [...h, { role: "user" as const, content: question }, answer.turn].slice(-6) : h));
     } catch (e) {
       const err = e instanceof AgentError ? { code: e.code, message: e.message } : { code: "error", message: (e as Error).message };
       setTurns((t) => t.map((x, i) => (i === idx ? { ...x, error: err } : x)));

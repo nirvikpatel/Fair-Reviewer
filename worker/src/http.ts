@@ -75,9 +75,16 @@ export function assertSameOrigin(request: Request): void {
   }
 }
 
-/** A salted hash of the client IP, so per-IP quotas never store a raw address. */
+/**
+ * A keyed hash of the client IP, so per-visitor quotas never store a raw address.
+ * IPv6 addresses are grouped by their /64 prefix, since one client usually holds a whole /64.
+ */
 export async function ipKey(request: Request, salt: string): Promise<string> {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  let ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  if (ip.includes(":")) {
+    const parts = ip.split("::")[0].split(":");
+    ip = `${parts.slice(0, 4).join(":")}::/64`;
+  }
   const data = new TextEncoder().encode(`${salt}:${ip}`);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return [...new Uint8Array(digest).slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");

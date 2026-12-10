@@ -34,7 +34,7 @@ export const RULES: Record<Rule, { label: string; short: string; severity: "hard
     short: "Hidden tie",
     severity: "soft",
     color: "soft",
-    explain: "The reviewer never wrote with the author, but both wrote with the same people. Direct-link checks miss this.",
+    explain: "The reviewer has no recent paper with the author, but both recently wrote with the same people. Direct-link checks miss this.",
   },
   RING: {
     label: "Suspected ring member",

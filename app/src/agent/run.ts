@@ -10,9 +10,10 @@ export interface ToolCall {
   type: "function";
   function: { name: string; arguments: string };
 }
+/** Assistant turns carry the Worker's signature and must be sent back unchanged. */
 export type ChatMessage =
   | { role: "user"; content: string }
-  | { role: "assistant"; content: string; tool_calls?: ToolCall[] }
+  | { role: "assistant"; content: string; tool_calls?: ToolCall[]; sig: string }
   | { role: "tool"; tool_call_id: string; content: string };
 
 export interface Step {
@@ -33,6 +34,8 @@ export interface Citation {
 
 export interface AgentAnswer {
   text: string;
+  /** The assistant turn exactly as signed, for follow-up questions. */
+  turn: ChatMessage | null;
   citations: Citation[];
   model: string;
   costUsd: number;
@@ -59,7 +62,7 @@ async function callModel(messages: ChatMessage[], signal?: AbortSignal) {
   if (!res.ok || !body) {
     throw new AgentError(body?.error?.code || `http-${res.status}`, body?.error?.message || "The AI service is not reachable.");
   }
-  return body as { message: { content: string; tool_calls: ToolCall[] }; model: string; costUsd: number; remainingUsd: number };
+  return body as { message: { content: string; tool_calls: ToolCall[]; sig: string }; model: string; costUsd: number; remainingUsd: number };
 }
 
 function compact(value: unknown): string {
@@ -71,19 +74,21 @@ function compact(value: unknown): string {
   return s.length <= MAX_TOOL_CHARS ? s : s.slice(0, MAX_TOOL_CHARS - 20) + '..."truncated"}';
 }
 
-/** Citation groups like [E3], [E3, E7] or [E2-E5] (any dash). */
-export const CITATION_RE = /\[(E\d+(?:\s*(?:,|[-\u2010-\u2015])\s*E?\d+)*)\]/g;
+/** Citation groups like [E3], [E3, E7], [E3; E7], [E3 and E7] or [E2-E5] (any dash). */
+export const CITATION_RE = /\[(E\d+(?:\s*(?:,|;|and|&|[-\u2010-\u2015])\s*E?\d+)*)\]/g;
 
 export function expandCitation(group: string): string[] {
   const out: string[] = [];
-  for (const part of group.split(",")) {
-    const m = part.trim().match(/^E(\d+)\s*(?:[-\u2010-\u2015]\s*E?(\d+))?$/);
+  for (const part of group.split(/\s*(?:,|;|\band\b|&)\s*/)) {
+    const m = part.trim().match(/^E?(\d+)\s*(?:[-\u2010-\u2015]\s*E?(\d+))?$/);
     if (!m) continue;
     const a = Number(m[1]);
     const b = m[2] ? Number(m[2]) : a;
-    for (let i = Math.min(a, b); i <= Math.max(a, b) && i - Math.min(a, b) < 40; i++) out.push(`E${i}`);
+    // Expand short ranges only; a huge range is kept as its two ends, not as dozens of ids.
+    if (Math.abs(b - a) <= 10) for (let i = Math.min(a, b); i <= Math.max(a, b); i++) out.push(`E${i}`);
+    else out.push(`E${a}`, `E${b}`);
   }
-  return out;
+  return [...new Set(out)];
 }
 
 /** A bare evidence id outside brackets, e.g. "(evidence E6)". */
@@ -114,8 +119,11 @@ export async function ask(
     cost += reply.costUsd || 0;
     const calls = reply.message.tool_calls || [];
     if (!calls.length || round === MAX_ROUNDS) {
-      const text = (reply.message.content || "").trim() || "I could not find an answer in the graph.";
-      messages.push({ role: "assistant", content: text });
+      const raw = reply.message.content || "";
+      const text = raw.trim() || "I could not find an answer in the graph.";
+      // A turn that still asked for tools cannot be replayed without its results.
+      const turn: ChatMessage | null = calls.length ? null : { role: "assistant", content: raw, sig: reply.message.sig };
+      if (turn) messages.push(turn);
       const citations: Citation[] = [];
       for (const ref of citedRefs(text)) {
         const ev = evidence.items.get(ref);
@@ -129,7 +137,7 @@ export async function ask(
         }
         citations.push({ ref, verified, text: ev?.text || "This evidence id was never returned by a tool.", about: ev?.about || [] });
       }
-      const answer: AgentAnswer = { text, citations, model: reply.model, costUsd: cost, remainingUsd: reply.remainingUsd };
+      const answer: AgentAnswer = { text, turn, citations, model: reply.model, costUsd: cost, remainingUsd: reply.remainingUsd };
       await record({
         type: "agent",
         id: newId("RUN"),
@@ -144,7 +152,7 @@ export async function ask(
       return { answer, messages, steps };
     }
 
-    messages.push({ role: "assistant", content: reply.message.content || "", tool_calls: calls });
+    messages.push({ role: "assistant", content: reply.message.content || "", tool_calls: calls, sig: reply.message.sig });
     for (const call of calls) {
       const t0 = performance.now();
       let args: Record<string, unknown> = {};

@@ -37,10 +37,14 @@
     "AI_REASONING_EFFORT": "low",
     // Hard cap on AI spend per UTC day. The code never allows more than 5.
     "DAILY_BUDGET_USD": "5",
-    // Model calls one visitor (hashed IP) may make per day; one question uses about 2-5.
-    "PER_IP_DAILY_AI_CALLS": "150"
+    // Per visitor (keyed hash of the IP, IPv6 by /64) per day: model calls, and dollars (max 1).
+    // One question uses 2-5 calls and about $0.001-0.003.
+    "PER_IP_DAILY_AI_CALLS": "150",
+    "PER_IP_DAILY_USD": "0.30"
   },
-  // Optional secrets (wrangler secret put NAME): OPENALEX_API_KEY, IP_SALT
+  // Secrets (npx wrangler secret put NAME):
+  //   AGENT_SECRET      required: signs assistant turns and keys the visitor hashes (32+ random chars)
+  //   OPENALEX_API_KEY  optional: enables the server-side, cached OpenAlex proxy
 
   "observability": { "enabled": true, "head_sampling_rate": 1 }
 }
