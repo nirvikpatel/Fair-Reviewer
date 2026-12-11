@@ -85,7 +85,7 @@ export default function Landing() {
               </div>
               <p className="mt-4 text-sm text-muted-foreground">
                 No sign-up.{" "}
-                <a href="/#primer" className="font-medium text-foreground underline-offset-4 hover:underline">New to peer review? The 30-second version</a>
+                <a href="/#primer" className="font-medium text-foreground underline-offset-4 hover:underline">What is peer review?</a>
                 {" · "}
                 <a href="/judges" className="font-medium text-foreground underline-offset-4 hover:underline">Brief for judges</a>
               </p>
@@ -97,12 +97,15 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Peer review in 30 seconds, for visitors new to academic publishing */}
+      {/* What peer review is, for visitors new to academic publishing */}
       <section id="primer" className="scroll-mt-20 border-b bg-subtle py-14 md:py-16">
         <div className="container-page">
-          <Reveal>
-            <div className="mb-2 font-mono text-xs uppercase tracking-wider text-muted-foreground">New to peer review?</div>
-            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">The 30-second version.</h2>
+          <Reveal className="max-w-2xl">
+            <div className="mb-2 font-mono text-xs uppercase tracking-wider text-muted-foreground">The basics</div>
+            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">What is peer review?</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+              Before research is published, other experts in the field read it and judge it. This is how it works.
+            </p>
           </Reveal>
           <div className="mt-8 grid gap-4 md:grid-cols-4">
             {[

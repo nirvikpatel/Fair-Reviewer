@@ -172,7 +172,7 @@ The site has three parts: a short landing page (`/`), the dashboard (`/app`) and
 
 ### Design
 
-The landing page opens with a five-step animated story (a made-up author, reviewer and two shared co-authors) that shows how a hidden conflict slips past the usual check, and a "peer review in 30 seconds" primer for visitors new to academic publishing. The judges brief has a twelve-term glossary.
+The landing page opens with a five-step animated story (a made-up author, reviewer and two shared co-authors) that shows how a hidden conflict slips past the usual check, and a short "What is peer review?" section for visitors new to academic publishing. The judges brief has a twelve-term glossary.
 
 Light, neutral and quiet, so the evidence stands out. Colour is used only for meaning: red for a blocking conflict, amber for a hidden link, violet for the ring, green for confirmed. Built with [shadcn/ui](https://ui.shadcn.com/)'s neutral design tokens on Tailwind CSS v4, the [Geist](https://vercel.com/font) typefaces, [Motion](https://motion.dev/) for small entrance and count-up animations (off when the visitor prefers reduced motion), [Lucide](https://lucide.dev/) icons and [Cytoscape.js](https://js.cytoscape.org/) for the graphs. Every page works at phone width.
 
