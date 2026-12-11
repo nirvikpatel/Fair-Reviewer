@@ -1,9 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUp, CircleCheck, CircleX, MessageSquare, RotateCcw, Settings } from "lucide-react";
+import { ArrowRight, ArrowUp, CircleCheck, CircleX, GitFork, ListChecks, MessageSquare, Orbit, RotateCcw, Settings, ShieldCheck, Users } from "lucide-react";
 import { useReady, type Analysis } from "../state/data";
 import { fetchPeople, type BaseData } from "../graph/analysis";
 import { USUAL_CHECK } from "../components/WhyGraph";
-import { attentionItems, type AttentionItem } from "./attention";
 import { Badge, Button, PageHeader, Spinner, cx } from "../components/ui";
 import { ask, AgentError, BARE_RE, CITATION_RE, expandCitation, type AgentAnswer, type ChatMessage, type Step } from "../agent/run";
 import { EvidenceRegistry, TOOL_LABELS } from "../agent/tools";
@@ -23,6 +22,16 @@ function modelLabel(model: string): string {
 
 /** Errors the visitor can fix by choosing another model or key. */
 const SETTINGS_ERRORS = /^(budget|ip-quota|ai-disabled|model-error|rate-limited|not-configured|provider-.*|http-(429|5\d\d))$/;
+
+/** A short label for a suggested question, so the cards read as tasks. The prompt itself is unchanged. */
+function suggestionKind(q: string): { label: string; icon: ReactNode } {
+  if (/collusion ring/i.test(q)) return { label: "Investigate a review ring", icon: <Orbit size={15} /> };
+  if (/^Who should review/i.test(q)) return { label: "Find eligible reviewers", icon: <Users size={15} /> };
+  if (/^Why can't/i.test(q)) return { label: "Explain a conflict", icon: <GitFork size={15} /> };
+  if (/^How is .* connected/i.test(q)) return { label: "Explain a hidden link", icon: <GitFork size={15} /> };
+  if (/^Which papers can/i.test(q)) return { label: "Check a reviewer's eligibility", icon: <ShieldCheck size={15} /> };
+  return { label: "Check current reviewers", icon: <ListChecks size={15} /> };
+}
 
 const DEMO_SUGGESTIONS = [
   "Is there a collusion ring on the committee? Explain the evidence.",
@@ -257,7 +266,8 @@ function WhyPanel({ base, analysis, suggestions, onAsk, disabled }: {
       <div className="rounded-xl border bg-background p-5">
         <h2 className="text-[15px] font-semibold tracking-tight">Why not just ask an AI chatbot?</h2>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-          It has never seen this conference's {pairs} reviewer–paper pairs or the {base.counts.works.toLocaleString()} papers behind them, and it cannot show that it checked them all.
+          We tested it: given the records for {pairs} reviewer–paper pairs, smaller AI models got one reviewer's papers wrong, and the best one was right only after minutes
+          and dollars for a single question.
         </p>
         <p className="mt-3 rounded-lg bg-subtle px-3.5 py-3 text-[13.5px] leading-relaxed text-muted-foreground">
           <span className="mr-1 font-mono text-[11px] uppercase tracking-wider">Here</span> the graph does the checking and the AI only explains. Every fact it cites is
@@ -270,25 +280,8 @@ function WhyPanel({ base, analysis, suggestions, onAsk, disabled }: {
         )}
       </div>
       <a href="/judges#why" className="flex items-center gap-1 px-1 text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-        Usual check vs. AI chatbot vs. Fair Reviewer, side by side <ArrowRight size={13} />
+        The usual check, an AI with the data, and Fair Reviewer, side by side <ArrowRight size={13} />
       </a>
-    </div>
-  );
-}
-
-function AttentionStrip({ items }: { items: AttentionItem[] }) {
-  return (
-    <div>
-      <div className="mb-2 text-sm font-medium">Needs your attention</div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {items.slice(0, 3).map((it) => (
-          <a key={it.key} href={it.to} className="group flex items-start gap-3 rounded-xl border bg-background p-4 transition-colors hover:bg-subtle">
-            <span className={cx("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", it.tone)}>{it.icon}</span>
-            <span className="min-w-0 flex-1 text-[13.5px] font-medium leading-snug">{it.title}</span>
-            <ArrowRight size={15} className="mt-0.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-          </a>
-        ))}
-      </div>
     </div>
   );
 }
@@ -297,7 +290,6 @@ function AttentionStrip({ items }: { items: AttentionItem[] }) {
 export default function Ask({ query }: { query: URLSearchParams }) {
   const { base, analysis, policy, info } = useReady();
   const suggestions = useMemo(() => (base.mode === "own" ? ownSuggestions(base, analysis) : DEMO_SUGGESTIONS), [base, analysis]);
-  const attention = useMemo(() => attentionItems(base, analysis, policy, info), [base, analysis, policy, info]);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const ai = useAiSettings();
@@ -385,7 +377,7 @@ export default function Ask({ query }: { query: URLSearchParams }) {
       <div className="min-w-0">
         <PageHeader
           title="Ask the graph"
-          description={`Ask in plain English about ${committee}. The answer comes from the graph, and every fact in it is checked.`}
+          description={`Ask in plain English about ${committee}. Answers come from the graph, and every cited fact is re-checked against it.`}
           actions={turns.length > 0 ? <Button onClick={() => { setTurns([]); setHistory([]); registry.current = new EvidenceRegistry(); }}><RotateCcw size={14} /> New conversation</Button> : undefined}
         />
 
@@ -395,14 +387,17 @@ export default function Ask({ query }: { query: URLSearchParams }) {
             <div>
               <div className="mb-2 text-sm font-medium">Try one</div>
               <div className="grid gap-2 sm:grid-cols-2">
-                {suggestions.map((s) => (
-                  <button key={s} className="rounded-lg border bg-background px-4 py-3 text-left text-sm transition-colors hover:bg-accent" onClick={() => submit(s)} disabled={running}>
-                    {s}
-                  </button>
-                ))}
+                {suggestions.map((s) => {
+                  const k = suggestionKind(s);
+                  return (
+                    <button key={s} className="rounded-lg border bg-background px-4 py-3 text-left transition-colors hover:bg-accent" onClick={() => submit(s)} disabled={running}>
+                      <span className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">{k.icon} {k.label}</span>
+                      <span className="mt-1 block text-sm">{s}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <AttentionStrip items={attention} />
           </div>
         )}
 

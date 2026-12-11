@@ -24,18 +24,21 @@ const Ask = lazy(loadAsk);
 const Query = lazy(() => import("./Query"));
 const Audit = lazy(() => import("./Audit"));
 const Setup = lazy(() => import("./Setup"));
-// Fetch the first page's code while the graph loads, instead of after it.
+// Fetch the first pages' code while the graph loads, instead of after it.
 let prefetched = false;
 function prefetchPages() {
   if (prefetched) return;
   prefetched = true;
-  void loadAsk().catch(() => undefined);
   void loadOverview().catch(() => undefined);
+  void loadAsk().catch(() => undefined);
 }
 
+/** Pages with wide tables get more of the screen. */
+const WIDE = new Set(["conflicts", "assign", "query", "audit"]);
+
 const MAIN: { page: string; label: string; icon: ReactNode }[] = [
-  { page: "home", label: "Ask the graph", icon: <MessageSquare size={16} /> },
   { page: "overview", label: "Overview", icon: <LayoutGrid size={16} /> },
+  { page: "ask", label: "Ask the graph", icon: <MessageSquare size={16} /> },
   { page: "conflicts", label: "Conflicts", icon: <ShieldAlert size={16} /> },
   { page: "assign", label: "Assignment", icon: <ListChecks size={16} /> },
   { page: "ring", label: "Ring alert", icon: <Orbit size={16} /> },
@@ -115,8 +118,8 @@ function Page({ page, arg, query, onGuide, sample }: { page: string; arg: string
       return <Assign arg={arg} />;
     case "ring":
       return <RingPage />;
-    case "overview":
-      return <Overview />;
+    case "ask":
+      return <Ask query={query} />;
     case "query":
       return <Query />;
     case "audit":
@@ -124,7 +127,7 @@ function Page({ page, arg, query, onGuide, sample }: { page: string; arg: string
     case "setup":
       return <Setup onGuide={onGuide} sample={sample} />;
     default:
-      return <Ask query={query} />;
+      return <Overview />;
   }
 }
 
@@ -285,7 +288,14 @@ export default function Shell({ page, arg, query }: { page: string; arg: string 
             </Button>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-8 md:px-8">
+        {mode === "demo" && (
+          <div className="border-b bg-subtle px-4 py-2 text-[12.5px] leading-snug text-muted-foreground md:px-8" role="note">
+            <span className="font-medium text-foreground">Demo data.</span> Researchers, papers and co-authorships are real (OpenAlex). The conference, bids, review scores and
+            reported conflicts are simulated, and the ring is made of fictional people. A flag here alleges no misconduct.{" "}
+            <a href="/judges#data" className="whitespace-nowrap font-medium text-foreground underline-offset-4 hover:underline">About this data</a>
+          </div>
+        )}
+        <main className={cx("mx-auto px-4 py-8 md:px-8", WIDE.has(page) ? "max-w-[1440px]" : "max-w-6xl")}>
           <ErrorBoundary compact key={`${mode}-${page}`}>
             <Suspense fallback={<div className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner size={14} /> Loading</div>}>
               {content}

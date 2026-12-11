@@ -9,6 +9,7 @@ import { CompareTable, DemoExamples } from "../components/WhyGraph";
 import { FACTS, LINKS } from "../content/facts";
 
 const TOC = [
+  ["summary", "In 60 seconds"],
   ["pitch", "Pitch"],
   ["words", "Words used here"],
   ["problem", "Problem"],
@@ -85,6 +86,63 @@ export default function Judges() {
             </div>
           </Reveal>
 
+          <section id="summary" className="scroll-mt-24 rounded-2xl border p-6 md:p-8">
+            <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground">Relate hackathon · judges' brief</div>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight">Fair Reviewer in 60 seconds</h2>
+            <dl className="mt-5 grid gap-5 text-[15px] leading-relaxed sm:grid-cols-2">
+              <div>
+                <dt className="font-semibold">The problem</dt>
+                <dd className="mt-1 text-muted-foreground">Review committees miss conflicts nobody reported, links that run through shared co-authors, and groups who score each other up.</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">The solution</dt>
+                <dd className="mt-1 text-muted-foreground">A graph app in the browser that checks every reviewer against every paper, shows the evidence for each finding, and proposes a conflict-free assignment.</dd>
+              </div>
+            </dl>
+            <div className="mt-6 grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+              {[
+                [FACTS.pairs.toLocaleString("en-US"), "reviewer–paper pairs checked"],
+                [FACTS.relationships.toLocaleString("en-US"), "relationships in the graph"],
+                [`${FACTS.roundOneConflicted} to 0`, "conflicted reviewer slots"],
+                [`${((FACTS.fairAffinity / FACTS.roundOneAffinity) * 100).toFixed(1)}%`, "of the expertise match kept"],
+              ].map(([v, l]) => (
+                <div key={l} className="bg-background p-4">
+                  <div className="text-2xl font-semibold tracking-tight tabular-nums">{v}</div>
+                  <div className="mt-0.5 text-[13px] text-muted-foreground">{l}</div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-6 text-[15px] leading-relaxed">
+              <span className="font-semibold">Why Relate.</span>{" "}
+              <span className="text-muted-foreground">
+                Multi-hop paths, cycle detection and vector search run as Cypher inside the browser, so the committee's graph never leaves the machine, and every flag and
+                every AI citation is checked against the same graph.
+              </span>
+            </div>
+            <div className="mt-6">
+              <div className="text-[15px] font-semibold">What to try first</div>
+              <ol className="mt-2 grid gap-2 sm:grid-cols-2">
+                {[
+                  ["/app/ring", "Investigate the review ring"],
+                  ["/app/conflicts", "Open a hidden link's evidence (search Jian Tang, then S-05)"],
+                  ["/app/assign/S-05", "Compare expertise matching with the fair assignment"],
+                  ["/app/query", "Run the Cypher yourself"],
+                ].map(([to, label], i) => (
+                  <li key={to}>
+                    <a href={to} className="group flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm hover:bg-subtle">
+                      <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
+                      <span className="flex-1">{label}</span>
+                      <ArrowRight size={14} className="text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <p className="mt-6 border-t pt-4 text-[13.5px] text-muted-foreground">
+              Real publication records from OpenAlex; the conference, bids, scores and reported conflicts are simulated, and the ring is four fictional people.
+            </p>
+          </section>
+
           <section>
             <H2 id="pitch" kicker="Pitch">Fair academic peer review, with proof</H2>
             <P>
@@ -151,7 +209,7 @@ export default function Judges() {
             <P>
               The usual check only sees what reviewers declared. Pasting the data into an AI is not enough either: in our test on 10 December 2026, six AI models got the same
               question and rules with the data in front of them. The smaller ones connected the wrong people, missed up to 12 of 16 conflicts or gave no answer; the newest were
-              right but took up to 8 minutes and about $2.50 for one question, and every record went to the AI provider. In Fair Reviewer the graph decides and the AI only
+              right but took up to 8 minutes and $2.51 for one question, and every record went to the AI provider. In Fair Reviewer the graph decides and the AI only
               explains: it can call graph tools and nothing else, and every fact it cites is re-checked with Cypher.
             </P>
             <div className="mt-6">
@@ -161,8 +219,9 @@ export default function Judges() {
               <DemoExamples stacked />
             </div>
             <P>
-              Try the first question in the dashboard's Ask the graph, and the second on the Conflicts page (search for S-05). A conflict of interest is a relationship, not
-              misconduct.
+              Try the first question in the dashboard's Ask the graph, and the second on the Conflicts page (search for S-05). The full method, every model's answer and what
+              the test does not show are in <a className="text-foreground underline underline-offset-4" href={LINKS.aiTest} target="_blank" rel="noreferrer">docs/ai-test.md</a>.
+              A conflict of interest is a relationship, not misconduct.
             </P>
           </section>
 
@@ -205,11 +264,11 @@ export default function Judges() {
             </P>
             <ul className="mt-6 divide-y rounded-lg border">
               {[
-                ["/app", "Ask the graph (the dashboard home)", "Ask in plain English. The assistant can only use graph tools, and every citation is re-checked: green means the graph confirms it. Beside it: why not the usual check, why not a chatbot."],
+                ["/app", "Overview (the dashboard home)", "What needs attention, with the numbers: the ring, conflicted slots, co-author conflicts nobody reported, and the usual assignment vs. Fair Reviewer's proposal."],
+                ["/app/ask", "Ask the graph", "Ask in plain English. The assistant can only use graph tools, and every cited fact is re-checked: green means the graph confirms it."],
                 ["/app/ring", "Ring alert", "Four reviewers who never wrote together scored each other's papers 9.4 while others gave 4.0. One quantified path pattern finds the loop."],
                 ["/app/conflicts", "Conflicts", "All 2,736 reviewer-paper pairs. Open any row for the path, the OpenAlex publications and the Cypher. Change the policy and every rule re-runs."],
                 ["/app/assign/S-05", "Assignment", "Expertise matching alone vs. the graph-aware pick, with the strong matches kept off and why. Add a real researcher live from OpenAlex."],
-                ["/app/overview", "Overview", "The alerts, headline counts, and the usual assignment vs. Fair Reviewer, on one page."],
                 ["/app/query", "Cypher console", "Run any of the app's queries, as a table or a graph."],
                 ["/app/setup", "Your committee", "Upload papers.csv and reviewers.csv (ORCID iDs or OpenAlex ids), or click Try the sample files: 8 real recommender-systems papers and 24 real reviewers, built into a graph in a few seconds."],
               ].map(([to, title, text]) => (

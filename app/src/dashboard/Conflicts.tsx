@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, Search } from "lucide-react";
+import { ChevronRight, Download, Search } from "lucide-react";
 import { useReady } from "../state/data";
 import { go } from "../lib/router";
 import { download, toCsv } from "../lib/download";
@@ -12,6 +12,8 @@ import { RULES, type Conflict, type Rule } from "../graph/model";
 
 type Filter = "ALL" | Rule;
 const FILTERS: Filter[] = ["ALL", "COAUTHOR", "INSTITUTION", "SHARED_COAUTHORS", "DECLARED", "RING"];
+type Severity = "all" | "hard" | "soft";
+const PAGE = 20;
 
 function ConflictMap({ onPick }: { onPick: (c: Conflict) => void }) {
   const { base, analysis } = useReady();
@@ -67,19 +69,26 @@ function ConflictMap({ onPick }: { onPick: (c: Conflict) => void }) {
 
 export default function Conflicts({ arg, query }: { arg: string | null; query: URLSearchParams }) {
   const { base, analysis, policy } = useReady();
-  const [filter, setFilter] = useState<Filter>("ALL");
+  const initialRule = query.get("rule") as Filter | null;
+  const [filter, setFilter] = useState<Filter>(initialRule && FILTERS.includes(initialRule) ? initialRule : "ALL");
+  const [sev, setSev] = useState<Severity>("all");
   const [view, setView] = useState<"list" | "map">("list");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(query.get("q") || "");
   const [onlyUndeclared, setOnlyUndeclared] = useState(query.get("filter") === "undeclared");
-  const [limit, setLimit] = useState(50);
+  const [limit, setLimit] = useState(PAGE);
+  const demo = base.mode === "demo";
 
   const open = arg ? analysis.conflicts.get(arg) || null : null;
   const close = () => go("conflicts", null, onlyUndeclared ? { filter: "undeclared" } : undefined);
   const pick = (c: Conflict) => go("conflicts", c.key);
 
   const counts = useMemo(() => {
-    const out: Record<string, number> = { ALL: analysis.conflicts.size };
-    for (const c of analysis.conflicts.values()) for (const r of c.rules) out[r] = (out[r] || 0) + 1;
+    const out: Record<string, number> = { ALL: analysis.conflicts.size, hard: 0, soft: 0, undeclared: 0 };
+    for (const c of analysis.conflicts.values()) {
+      for (const r of c.rules) out[r] = (out[r] || 0) + 1;
+      out[c.severity] += 1;
+      if (c.rules.includes("COAUTHOR") && !c.declared) out.undeclared += 1;
+    }
     return out;
   }, [analysis]);
 
@@ -87,6 +96,7 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
     const needle = text.trim().toLowerCase();
     return [...analysis.conflicts.values()]
       .filter((c) => filter === "ALL" || c.rules.includes(filter))
+      .filter((c) => sev === "all" || c.severity === sev)
       .filter((c) => !onlyUndeclared || (c.rules.includes("COAUTHOR") && !c.declared))
       .filter((c) => {
         if (!needle) return true;
@@ -98,7 +108,7 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
         const sev = (x: Conflict) => (x.severity === "hard" ? (x.rules.includes("RING") ? 1 : 0) : 2);
         return sev(a) - sev(b) || b.rules.length - a.rules.length || a.submission.localeCompare(b.submission);
       });
-  }, [analysis, base, filter, text, onlyUndeclared]);
+  }, [analysis, base, filter, sev, text, onlyUndeclared]);
 
   const exportCsv = () => {
     const out: (string | number)[][] = [["paper_id", "submission_id", "reviewer_openalex_id", "reviewer_orcid", "reviewer_name", "rules", "blocks_assignment", "declared"]];
@@ -127,11 +137,46 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
         }
       />
 
+      <div className="mb-2 grid gap-3 sm:grid-cols-3">
+        {[
+          { key: "hard", value: counts.hard, tone: "text-conflict", label: "Direct conflicts", text: "Co-author, same institution, reported or ring. These block an assignment." },
+          {
+            key: "soft", value: counts.soft, tone: "text-tie", label: "Hidden links only",
+            text: `No direct link, but ${policy.minShared}+ shared co-authors. ${policy.excludeHidden ? "Kept off assignments by the current policy." : "A warning to check; not blocked by the current policy."}`,
+          },
+          {
+            key: "undeclared", value: counts.undeclared, tone: "text-foreground", label: "Co-author conflicts nobody reported",
+            text: demo ? "Measured against the demo's simulated lists of reported conflicts." : "Recent co-authors missing from the reported conflicts.",
+          },
+        ].map((card) => {
+          const active = card.key === "undeclared" ? onlyUndeclared : sev === card.key;
+          return (
+            <button
+              key={card.key}
+              onClick={() => {
+                setLimit(PAGE);
+                if (card.key === "undeclared") setOnlyUndeclared(!onlyUndeclared);
+                else setSev(active ? "all" : (card.key as Severity));
+              }}
+              aria-pressed={active}
+              className={cx("rounded-xl border bg-card p-4 text-left transition-colors hover:bg-subtle", active && "border-foreground/60 bg-subtle")}
+            >
+              <div className={cx("text-2xl font-semibold tracking-tight tabular-nums", card.tone)}>{card.value.toLocaleString()}</div>
+              <div className="mt-0.5 text-sm font-medium">{card.label}</div>
+              <div className="mt-1 text-[12.5px] leading-snug text-muted-foreground">{card.text}</div>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mb-5 text-[13px] text-muted-foreground">
+        {counts.ALL.toLocaleString()} pairs have at least one finding. A pair can match several rules, so the counts on the tabs below overlap. Click a card to filter.
+      </p>
+
       <Card>
         <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center lg:justify-between">
           <Segmented
             value={filter}
-            onChange={(v) => { setFilter(v); setLimit(50); }}
+            onChange={(v) => { setFilter(v); setLimit(PAGE); }}
             options={FILTERS.map((f) => ({
               value: f,
               label: (
@@ -173,7 +218,9 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
                       <th className="!pl-5">Reviewer</th>
                       <th>Paper</th>
                       <th>Reason</th>
-                      <th className="!pr-5 text-right">Reported</th>
+                      <th>Assignment</th>
+                      <th className="text-right" title={demo ? "Did the reviewer report this conflict? Simulated in the demo." : "Did the reviewer report this conflict?"}>Reported{demo ? " (simulated)" : ""}</th>
+                      <th className="!pr-4"><span className="sr-only">Evidence</span></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -188,15 +235,27 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
                           </td>
                           <td className="max-w-[320px]">
                             <div className="font-mono text-xs text-muted-foreground">{paperLabel(s, c.submission)}</div>
-                            <div className="line-clamp-1">{s?.title}</div>
+                            <div className="line-clamp-1" title={s?.title}>{s?.title}</div>
                           </td>
                           <td>
                             <div className="flex flex-wrap gap-1">
                               {c.rules.filter((rule) => rule !== "DECLARED" || c.rules.length === 1).map((rule) => <RuleBadge key={rule} rule={rule} />)}
                             </div>
                           </td>
-                          <td className={cx("!pr-5 text-right", c.declared ? "" : "text-muted-foreground")}>
-                            {c.rules.includes("AUTHOR") ? "–" : c.declared ? "Yes" : "No"}
+                          <td className="whitespace-nowrap text-[13px]">
+                            {isBlocked(c, policy) ? (
+                              <span className={c.severity === "hard" ? "text-conflict" : "text-tie"}>{c.severity === "hard" ? "Blocked" : "Kept off (policy)"}</span>
+                            ) : (
+                              <span className="text-muted-foreground">Check</span>
+                            )}
+                          </td>
+                          <td className={cx("whitespace-nowrap text-right text-[13px]", c.declared ? "" : "text-muted-foreground")}>
+                            {c.rules.includes("AUTHOR") ? "–" : c.declared ? "Reported" : "Not reported"}
+                          </td>
+                          <td className="!pr-4 text-right">
+                            <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] text-muted-foreground">
+                              Evidence <ChevronRight size={14} />
+                            </span>
                           </td>
                         </tr>
                       );
@@ -205,7 +264,12 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
                 </table>
                 <div className="flex items-center justify-between border-t px-5 py-3 text-[13px] text-muted-foreground">
                   <span>{Math.min(limit, rows.length)} of {rows.length}</span>
-                  {rows.length > limit && <Button size="sm" onClick={() => setLimit(limit + 100)}>Show more</Button>}
+                  {rows.length > limit && (
+                    <span className="flex gap-2">
+                      <Button size="sm" onClick={() => setLimit(limit + 40)}>Show 40 more</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setLimit(rows.length)}>Show all</Button>
+                    </span>
+                  )}
                 </div>
               </div>
             )}

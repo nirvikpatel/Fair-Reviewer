@@ -6,34 +6,40 @@ type Mark = "yes" | "no" | "partly";
 
 const ROWS: { need: string; usual: [Mark, string]; chatbot: [Mark, string]; fair: [Mark, string] }[] = [
   {
-    need: "Finds links through shared co-authors",
-    usual: ["no", "only checks direct links"],
-    chatbot: ["partly", "misses many in big data, and can link the wrong people"],
-    fair: ["yes", "follows chains of people"],
+    need: "Checks the conflicts reviewers report",
+    usual: ["yes", "its main input"],
+    chatbot: ["partly", "only if the lists are pasted in"],
+    fair: ["yes", "one of five rules"],
   },
   {
-    need: "Finds groups who score each other up",
+    need: "Follows links through shared co-authors",
+    usual: ["no", "direct links only"],
+    chatbot: ["partly", "in our test it missed many and linked the wrong people"],
+    fair: ["yes", "follows chains of co-authors"],
+  },
+  {
+    need: "Finds reviewers who score each other up in a loop",
     usual: ["no", "checks pairs, not loops"],
-    chatbot: ["partly", "only if it traces every loop correctly by reading tables"],
+    chatbot: ["partly", "only if it traces every loop by reading tables"],
     fair: ["yes", "one cycle query"],
   },
   {
     need: "Checks every reviewer against every paper",
     usual: ["partly", "only what people reported"],
-    chatbot: ["no", "up to 8 minutes and $2.50 for one reviewer"],
+    chatbot: ["no", "up to 8 minutes and $2.51 for one reviewer in our test"],
     fair: ["yes", "all pairs, in seconds"],
   },
   {
-    need: "Same answer every time, with proof",
-    usual: ["yes", "simple rules"],
-    chatbot: ["no", "answers changed between runs, and there is no proof"],
-    fair: ["yes", "the chain of people and papers behind each warning"],
+    need: "Same answer every time, with the evidence",
+    usual: ["yes", "simple rules, no evidence shown"],
+    chatbot: ["no", "answers changed between runs"],
+    fair: ["yes", "the people and papers behind each warning"],
   },
   {
-    need: "Confidential reviewing data stays private",
+    need: "Committee data stays in your browser",
     usual: ["yes", "inside the review system"],
-    chatbot: ["no", "all of it goes to the AI provider"],
-    fair: ["yes", "everything runs in your browser"],
+    chatbot: ["no", "every record goes to the AI provider"],
+    fair: ["yes", "the graph runs in your browser"],
   },
 ];
 
@@ -60,8 +66,8 @@ export function CompareTable({ compact = false }: { compact?: boolean }) {
         <thead className="border-b bg-subtle text-left">
           <tr>
             <th className="px-4 py-3 font-medium text-muted-foreground" />
-            <th className="px-3 py-3 font-medium">{compact ? "Usual check" : "Usual conflict check"}</th>
-            <th className="px-3 py-3 font-medium">{compact ? "AI + pasted data" : "AI with the data pasted in"}</th>
+            <th className="px-3 py-3 font-medium">{compact ? "Usual check" : <>The usual check<span className="block text-xs font-normal text-muted-foreground">reported conflicts and email domains</span></>}</th>
+            <th className="px-3 py-3 font-medium">{compact ? "AI + pasted data" : <>An AI given the data<span className="block text-xs font-normal text-muted-foreground">our test, 10 Dec 2026</span></>}</th>
             <th className="px-3 py-3 font-semibold">Fair Reviewer</th>
           </tr>
         </thead>
@@ -118,11 +124,11 @@ export function DemoExamples({ stacked = false }: { stacked?: boolean }) {
       <Example
         question="Which of the 36 papers can Chuan De Zhou review?"
         usual="34. It only skips the 2 papers by authors he reported, and misses the other 14 conflicts."
-        chatbot="Smaller models said 31 or 26 and missed up to 12 conflicts; one said he wrote a paper he did not. The newest models got it right, after up to 8 minutes and $2.50."
+        chatbot="Smaller models said 31 or 26 and missed up to 12 conflicts; one said he wrote a paper he did not. The newest models got it right, after up to 8 minutes and $2.51."
         fair={
           <>
-            <span className="font-medium">20, in about 9 seconds.</span> Each of the 16 blocked papers comes with its reason (co-author, same institution or a hidden link) and
-            the proof.
+            <span className="font-medium">20, in seconds.</span> Each of the 16 blocked papers comes with its reason (co-author, same institution or a hidden link) and
+            the evidence.
           </>
         }
       />

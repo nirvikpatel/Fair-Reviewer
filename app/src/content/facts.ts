@@ -30,6 +30,7 @@ export const FACTS = {
 export const LINKS = {
   repo: "https://github.com/nirvikpatel/Fair-Reviewer",
   readme: "https://github.com/nirvikpatel/Fair-Reviewer#readme",
+  aiTest: "https://github.com/nirvikpatel/Fair-Reviewer/blob/main/docs/ai-test.md",
   relate: "https://relatedb.ai",
   openalex: "https://openalex.org",
   hackathon: "https://relate.devpost.com/",

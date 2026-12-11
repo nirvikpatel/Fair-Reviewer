@@ -8,6 +8,7 @@ import { PolicyButton } from "../components/PolicyPanel";
 import { LiveReviewer } from "../components/LiveReviewer";
 import { isBlocked, pairKey, paperLabel, relativeAffinity, topicOnly } from "../graph/analysis";
 import { recordDecision } from "../ledger/ledger";
+import { expertiseKept } from "./attention";
 
 function PaperDetail({ id }: { id: string }) {
   const { base, analysis, policy } = useReady();
@@ -165,7 +166,7 @@ function PaperDetail({ id }: { id: string }) {
 }
 
 export default function Assign({ arg }: { arg: string | null }) {
-  const { base, analysis, info } = useReady();
+  const { base, analysis, info, policy } = useReady();
   const [text, setText] = useState("");
   const [live, setLive] = useState(false);
   const selected = arg || base.submissions[0]?.id;
@@ -189,6 +190,10 @@ export default function Assign({ arg }: { arg: string | null }) {
     download("fair-assignment.csv", toCsv(rows), "text/csv");
   };
   const hasBaseline = b.total > 0;
+  const kept = expertiseKept(analysis);
+  const slots = base.submissions.length * info.meta.reviewersPerPaper;
+  const open = analysis.fair.reduce((n, a) => n + a.missing, 0);
+  const filled = slots - open;
 
   return (
     <div>
@@ -204,35 +209,44 @@ export default function Assign({ arg }: { arg: string | null }) {
         }
       />
 
-      <div className="mb-6 grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
+      <div className="mb-3 grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
         {(hasBaseline
           ? [
-              ["Slots with a conflict", b.hardConflicts, f.hardConflicts],
+              {
+                label: "Conflicted slots", from: b.hardConflicts, to: f.hardConflicts, tone: f.hardConflicts ? "text-conflict" : "text-clean",
+                note: f.hardConflicts ? `${f.hardConflicts} still conflicted` : b.hardConflicts ? "every conflicted slot resolved" : "none to resolve",
+              },
               analysis.rings.length
-                ? ["Ring members on each other's papers", b.ringInternal, f.ringInternal]
-                : ["Slots with a hidden link", b.softConflicts, f.softConflicts],
-              ["Average expertise match", b.avgAffinity.toFixed(3), f.avgAffinity.toFixed(3)],
+                ? { label: "Ring members on each other's papers", from: b.ringInternal, to: f.ringInternal, tone: f.ringInternal ? "text-loop" : "text-clean", note: f.ringInternal ? "the loop still reviews itself" : "the loop is broken" }
+                : { label: "Slots with a hidden link", from: b.softConflicts, to: f.softConflicts, tone: f.softConflicts ? "text-tie" : "text-clean", note: policy.excludeHidden ? "kept off by the policy" : "allowed by the policy" },
+              { label: "Expertise kept", from: null, to: kept || "–", tone: "text-foreground", note: `average match ${b.avgAffinity.toFixed(3)}, now ${f.avgAffinity.toFixed(3)}` },
             ]
           : [
-              ["Slots with a conflict", null, f.hardConflicts],
-              ["Papers short of reviewers", null, f.papersShort],
-              ["Average expertise match", null, f.avgAffinity.toFixed(3)],
+              { label: "Slots with a conflict", from: null, to: f.hardConflicts, tone: f.hardConflicts ? "text-conflict" : "text-clean", note: "in the proposed assignment" },
+              { label: "Papers short of reviewers", from: null, to: f.papersShort, tone: f.papersShort ? "text-tie" : "text-clean", note: f.papersShort ? "add reviewers to fill them" : "every paper has its reviewers" },
+              { label: "Average expertise match", from: null, to: f.avgAffinity.toFixed(3), tone: "text-foreground", note: "0 to 1, where 1 is a perfect match" },
             ]
-        ).map(([label, x, y]) => (
-          <div key={String(label)} className="bg-background px-5 py-4">
-            <div className="text-[13px] text-muted-foreground">{label}</div>
-            <div className="mt-1 flex items-center gap-2 tabular-nums">
-              {x !== null && (
+        ).map((c) => (
+          <div key={c.label} className="bg-background px-5 py-4">
+            <div className="text-[13px] text-muted-foreground">{c.label}</div>
+            <div className="mt-1.5 flex items-center gap-2.5 tabular-nums">
+              {c.from !== null && (
                 <>
-                  <span className="text-muted-foreground" title={base.mode === "own" ? "Your current assignment" : "The usual way"}>{x}</span>
-                  <ArrowRight size={14} className="text-muted-foreground" aria-label="now" />
+                  <span className="text-2xl font-medium text-muted-foreground" title={base.mode === "own" ? "Your current assignment" : "The usual way"}>{c.from}</span>
+                  <ArrowRight size={18} className="text-muted-foreground" aria-label="now" />
                 </>
               )}
-              <span className="text-xl font-semibold" title="Fair Reviewer">{y}</span>
+              <span className={cx("text-4xl font-semibold tracking-tight", c.tone)} title="Fair Reviewer's proposal">{c.to}</span>
             </div>
+            <div className="mt-1 text-[13px] text-muted-foreground">{c.note}</div>
           </div>
         ))}
       </div>
+      <p className="mb-6 text-[13px] leading-relaxed text-muted-foreground">
+        <span className="font-medium text-foreground">Proposed assignment:</span> {filled} of {slots} reviewer slots filled ({base.submissions.length} papers × {info.meta.reviewersPerPaper}).
+        {open > 0 ? ` ${open} slot${open > 1 ? "s stay" : " stays"} open because every remaining expert has a conflict.` : " No slot needed a conflicted reviewer."}{" "}
+        A slot is left open rather than given to a reviewer with a conflict. Nothing is sent anywhere: approve paper by paper (saved to the audit log) or export the CSV.
+      </p>
 
       <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
         <Card className="overflow-hidden">

@@ -1,51 +1,59 @@
 import { m } from "motion/react";
 
-/** Four reviewers favouring each other in a loop; a dot keeps travelling the cycle. */
-const PTS = [
-  { x: 150, y: 40, label: "Reviewer A" },
-  { x: 260, y: 150, label: "Reviewer B" },
-  { x: 150, y: 260, label: "Reviewer C" },
-  { x: 40, y: 150, label: "Reviewer D" },
+/**
+ * Four reviewers favouring each other in a loop: each arrow is "asked to review the next one's paper,
+ * then scored it". A dot keeps travelling the cycle. The people are generic; the scores are the demo's.
+ */
+const NODES = [
+  { x: 200, y: 52, label: "Reviewer A", dx: 0, dy: -24, anchor: "middle" },
+  { x: 348, y: 186, label: "Reviewer B", dx: 22, dy: 5, anchor: "start" },
+  { x: 200, y: 320, label: "Reviewer C", dx: 0, dy: 36, anchor: "middle" },
+  { x: 52, y: 186, label: "Reviewer D", dx: -22, dy: 5, anchor: "end" },
+] as const;
+const ARCS = [
+  { d: "M216 58 Q 306 74 340 168", score: "scored 9", lx: 330, ly: 78 },
+  { d: "M342 204 Q 306 298 216 314", score: "scored 9", lx: 330, ly: 306 },
+  { d: "M184 314 Q 94 298 58 204", score: "scored 9", lx: 70, ly: 306 },
+  { d: "M58 168 Q 94 74 184 58", score: "scored 10", lx: 70, ly: 78 },
 ];
-const LOOP = "M150 40 Q 225 75 260 150 Q 225 225 150 260 Q 75 225 40 150 Q 75 75 150 40 Z";
+const LOOP = "M200 52 Q 306 70 348 186 Q 306 302 200 320 Q 94 302 52 186 Q 94 70 200 52 Z";
 
 export function RingLoop() {
   return (
-    <svg viewBox="-80 -10 460 320" className="h-auto w-full max-w-[460px]" role="img" aria-label="Four reviewers favouring each other in a cycle">
-      <m.path
-        d={LOOP}
-        fill="none"
-        stroke="var(--loop)"
-        strokeWidth="1.5"
-        initial={{ pathLength: 0 }}
-        whileInView={{ pathLength: 1 }}
-        viewport={{ once: true, amount: 0.6 }}
-        transition={{ duration: 1.2, ease: "easeInOut" }}
-      />
-      <circle r="5" fill="var(--loop)">
-        <animateMotion dur="4s" repeatCount="indefinite" path={LOOP} rotate="auto" />
-      </circle>
-      {PTS.map((p) => (
-        <g key={p.label}>
-          <circle cx={p.x} cy={p.y} r="10" fill="var(--background)" stroke="var(--loop)" strokeWidth="1.5" />
-          <text
-            x={p.x}
-            y={p.y + (p.y < 100 ? -18 : p.y > 200 ? 30 : 4)}
-            dx={p.x > 200 ? 18 : p.x < 100 ? -18 : 0}
-            textAnchor={p.x > 200 ? "start" : p.x < 100 ? "end" : "middle"}
-            fontSize="11.5"
-            fill="var(--muted-foreground)"
-          >
-            {p.label}
-          </text>
+    <svg viewBox="-60 0 520 372" className="h-auto w-full max-w-[560px]" role="img" aria-label="Four reviewers who scored each other's papers 9 or 10 in a loop; everyone else gave the same papers 4.0 on average">
+      <defs>
+        <marker id="ring-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="var(--loop)" />
+        </marker>
+      </defs>
+      {ARCS.map((a, i) => (
+        <g key={a.d}>
+          <m.path
+            d={a.d}
+            fill="none"
+            stroke="var(--loop)"
+            strokeWidth="2"
+            markerEnd="url(#ring-arrow)"
+            initial={{ pathLength: 0, opacity: 0 }}
+            whileInView={{ pathLength: 1, opacity: 1 }}
+            viewport={{ once: true, amount: 0.5 }}
+            transition={{ duration: 0.5, delay: 0.2 + i * 0.25, ease: "easeInOut" }}
+          />
+          <text x={a.lx} y={a.ly} textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--loop)">{a.score}</text>
         </g>
       ))}
-      <text x="150" y="146" textAnchor="middle" fontSize="22" fontWeight="600" fill="var(--foreground)">
-        9.4 vs 4.0
-      </text>
-      <text x="150" y="166" textAnchor="middle" fontSize="11" fill="var(--muted-foreground)">
-        ring score vs. everyone else
-      </text>
+      <circle r="5" fill="var(--loop)">
+        <animateMotion dur="5s" repeatCount="indefinite" path={LOOP} />
+      </circle>
+      {NODES.map((p) => (
+        <g key={p.label}>
+          <circle cx={p.x} cy={p.y} r="13" fill="var(--loop-soft)" stroke="var(--loop)" strokeWidth="1.75" strokeDasharray="3 2" />
+          <text x={p.x + p.dx} y={p.y + p.dy} textAnchor={p.anchor} fontSize="14" fontWeight="600" fill="var(--foreground)">{p.label}</text>
+        </g>
+      ))}
+      <text x="200" y="182" textAnchor="middle" fontSize="44" fontWeight="650" fill="var(--loop)" letterSpacing="-1.5">9.4</text>
+      <text x="200" y="204" textAnchor="middle" fontSize="13" fill="var(--muted-foreground)">average score from each other</text>
+      <text x="200" y="236" textAnchor="middle" fontSize="15" fontWeight="600" fill="var(--foreground)">vs 4.0 from everyone else</text>
     </svg>
   );
 }

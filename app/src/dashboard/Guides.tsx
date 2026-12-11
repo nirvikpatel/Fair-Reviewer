@@ -62,10 +62,11 @@ export function DemoGuide({ open, onClose, onUseOwn }: { open: boolean; onClose:
       </div>
       <h3 className="mt-5 text-sm font-semibold">How to use it</h3>
       <ol className="mt-2 space-y-2.5">
-        <Step n={1} title="Ask the graph.">Click a suggested question. Every fact in the answer is checked against the graph.</Step>
+        <Step n={1} title="Overview.">What needs your attention, with the numbers that matter.</Step>
         <Step n={2} title="Ring alert.">Four reviewers who favoured each other in a loop, and why the usual checks miss them.</Step>
         <Step n={3} title="Conflicts.">Open any row to see the path in the graph, the publications behind it and the Cypher that found it.</Step>
-        <Step n={4} title="Assignment.">Compare expertise matching alone with Fair Reviewer's conflict-free pick.</Step>
+        <Step n={4} title="Assignment.">Compare expertise matching alone with Fair Reviewer's conflict-free proposal.</Step>
+        <Step n={5} title="Ask the graph.">Ask in plain English. Every cited fact is re-checked against the graph.</Step>
       </ol>
       <p className="mt-5 rounded-lg bg-subtle px-3.5 py-3 text-[13.5px] leading-relaxed text-muted-foreground">
         Have a real committee? Switch to <span className="font-medium text-foreground">Your committee</span> at the top of the dashboard at any time.

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Flag, X } from "lucide-react";
 import { useReady } from "../state/data";
-import { Badge, Button, Card, CardBody, CardHeader, Disclosure, PageHeader } from "../components/ui";
+import { Badge, Button, Card, CardBody, CardHeader, Disclosure, PageHeader, Segmented } from "../components/ui";
 import { PathGraph } from "../components/PathGraph";
 import { CypherBlock } from "../components/CypherBlock";
 import { ringGraph, type EvidenceGraph } from "../graph/evidence";
@@ -9,11 +9,22 @@ import { recordDecision } from "../ledger/ledger";
 import { pairKey } from "../graph/analysis";
 import { href } from "../lib/router";
 
+type View = "loop" | "coauthors" | "all";
+
+/** One kind of link at a time, so the loop reads first and the shared co-authors second. */
+function only(g: EvidenceGraph, view: View): EvidenceGraph {
+  if (view === "all") return g;
+  if (view === "loop") return { ...g, nodes: g.nodes.filter((n) => n.kind === "ring"), edges: g.edges.filter((e) => e.kind === "ring") };
+  return { ...g, edges: g.edges.filter((e) => e.kind !== "ring") };
+}
+
 export default function RingPage() {
   const { base, analysis } = useReady();
   const ring = analysis.rings[0];
   const [g, setG] = useState<EvidenceGraph | null>(null);
   const [flagged, setFlagged] = useState(false);
+  const [view, setView] = useState<View>("loop");
+  const shown = useMemo(() => (g ? only(g, view) : null), [g, view]);
 
   useEffect(() => {
     if (ring) ringGraph(ring.members, base.people).then(setG);
@@ -64,7 +75,7 @@ export default function RingPage() {
     <div>
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-3">Ring alert {ring.synthetic && <Badge tone="outline">Fictional people, planted for the demo</Badge>}</span>}
-        description={`${ring.members.length} reviewers asked to review each other's papers and gave them high scores, in a loop. A ring alert asks a human to look; it is not proof.`}
+        description={`${ring.members.length} reviewers asked to review each other's papers and gave them high scores, in a loop. This is a suspicious pattern for a human to look at, not proof of misconduct: scoring habits, a small sample or a shared specialty can explain it.`}
         actions={
           <Button
             variant={flagged ? "outline" : "primary"}
@@ -83,10 +94,21 @@ export default function RingPage() {
         <Card className="lg:col-span-3">
           <CardHeader title="The loop" description={`${longest.members.map(name).join(" › ")} › ${name(longest.members[0])}`} />
           <CardBody>
-            {g && <PathGraph data={g} layout="circle" height={400} />}
+            <div className="mb-3">
+              <Segmented
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: "loop", label: "Review loop" },
+                  ...(hubs.length ? [{ value: "coauthors" as View, label: "Shared co-authors" }] : []),
+                  { value: "all", label: "All links" },
+                ]}
+              />
+            </div>
+            {shown && <PathGraph key={view} data={shown} layout="circle" height={400} />}
             <p className="mt-3 text-[13px] text-muted-foreground">
-              Each arrow means: this reviewer asked to review the other's paper and gave it 8 or more out of 10.
-              {hubs.length > 0 && ` Amber nodes are the ${hubs.length === 1 ? "person" : `${hubs.length} people`} the members share as co-authors.`}
+              {view !== "coauthors" && "Each arrow means: this reviewer asked to review the other's paper and gave it 8 or more out of 10. "}
+              {view !== "loop" && hubs.length > 0 && `Dashed lines are co-authorship: amber nodes are the ${hubs.length === 1 ? "person" : `${hubs.length} people`} the members share as co-authors, though no two members wrote together.`}
             </p>
           </CardBody>
         </Card>
