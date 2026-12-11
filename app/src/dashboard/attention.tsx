@@ -85,7 +85,7 @@ export function attentionItems(base: BaseData, analysis: Analysis, policy: Polic
       title: `${b.hardConflicts} of ${b.total} ${own ? "current reviewer assignments" : "reviewer assignments made the usual way"} have a conflict`,
       text: f.hardConflicts
         ? `Fair Reviewer's proposal still has ${plural(f.hardConflicts, "conflicted slot")}. Add reviewers or change the policy.`
-        : `Fair Reviewer proposes conflict-free reviewer assignments for ${f.papersShort ? `${base.submissions.length - f.papersShort} of ${base.submissions.length}` : `all ${base.submissions.length}`} papers${kept ? `, retaining ${kept} of the expertise match` : ""}.`,
+        : `Fair Reviewer proposes conflict-free reviewer assignments for ${f.papersShort ? `${base.submissions.length - f.papersShort} of ${base.submissions.length}` : `all ${base.submissions.length}`} papers${kept === "100%" ? ", with no loss of expertise match" : kept ? `, retaining ${kept} of the expertise match` : ""}.`,
       cta: "Resolve",
     });
   } else {

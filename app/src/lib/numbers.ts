@@ -12,7 +12,9 @@ export function retainedShare(before: number, after: number): string | null {
   const b = Number(before.toFixed(3));
   const a = Number(after.toFixed(3));
   if (!b) return null;
-  return `${Math.min(100, (a / b) * 100).toFixed(1)}%`;
+  // A proposal can match better than the current assignment; that reads as "100%", not "100.0%".
+  if (a >= b) return "100%";
+  return `${((a / b) * 100).toFixed(1)}%`;
 }
 
 /** "56.1 ms" rather than a raw float such as 56.099999999999994. */

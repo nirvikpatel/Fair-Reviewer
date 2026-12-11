@@ -136,7 +136,7 @@ export default function Overview() {
         <Stat
           label="Suspected rings"
           value={analysis.rings.length}
-          tone="loop"
+          tone={analysis.rings.length ? "loop" : undefined}
           hint={ring ? `${ring.cycles.length} cycles, ${ring.members.length} people: for human review` : own && !(ownInfo?.hasBids && ownInfo?.hasScores) ? "needs bids and scores" : "none found"}
         />
       </div>
