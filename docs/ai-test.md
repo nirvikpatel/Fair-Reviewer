@@ -32,7 +32,7 @@ gpt-oss tokenizer.
 | GLM 4.7 Flash (Workers AI) | one reviewer's rows | none | no answer within 5 minutes | 300 s |
 | Gemini 4 Hydrogen (medium thinking) | all the data | 20 of 36 | right list; 2 of 16 reasons incomplete | 1 min 55 s, about $0.31 (with a cache discount) |
 | Gemini 4 Carbon (medium thinking) | all the data | 20 of 36 | exactly right, reasons too | 7 min 40 s, about $2.51 |
-| Fair Reviewer (gpt-oss-120b with graph tools) | the graph | 20 of 36, 2 of 2 citations confirmed | right | 7.6 s and $0.0017 (11 Dec 2026 run; an earlier run took about 9 s) |
+| Fair Reviewer (gpt-oss-120b with graph tools) | the graph | 20 of 36, 2 of 2 citations confirmed | right | 6.6 to 10.2 s and about $0.0017 a run (seven runs on 11 Dec 2026, median 8.2 s; the demo video shows a 7.1 s run) |
 
 Costs come from the token counts each API reported, at list prices. Gemini 4 Carbon needed two calls: the first
 spent its 32,768-token output limit on thinking and returned no text, and resuming the same interaction finished it.

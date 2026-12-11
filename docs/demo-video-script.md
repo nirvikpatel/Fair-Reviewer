@@ -1,58 +1,28 @@
-# Demo video script (about 2 minutes)
+<!-- The narration of the submitted demo video (v5, 1:58), with the sources of every number shown on screen. -->
+# Fair Reviewer demo video v5: narration
 
-Record the live site at 1440×900 in a fresh window: https://fair-reviewer.nirvik.workers.dev
-Speak slowly; each block is about 15 to 20 seconds. The screen names below match the dashboard sidebar.
+Voice: ElevenLabs **Mark - Natural Conversations** (`UgBBYS2sOqTuMpoF3BR0`), model `eleven_v4`. Times are where each line starts in `fair-reviewer-demo.mp4` (1:58.1). The official rules allow a video of up to 2 minutes.
 
-## 0:00 Who it is for (landing page)
+v5 keeps v4's story and voice, re-recorded on the revised landing page and dashboard (Overview as the home, the simulated-data notice, the new Conflicts, Assignment, Ring alert and Ask screens). One line changed: "with every fact checked" became "with every cited fact re-checked", which is what the app does.
 
-Start on the landing page. Let the hero story play through its five steps (Maya, Sam, "Usual check: OK", Lee and Kim, the flag); the pill reads "For academic peer review".
+- **0:00.1 hook**: Imagine your paper is rejected by a reviewer with a hidden conflict of interest... Would anyone notice?
+- **0:06.9 scale**: At NeurIPS twenty twenty-five, twenty-one thousand papers met twenty-two thousand reviewers... and the usual check mostly trusts what reviewers report themselves.
+- **0:17.2 title**: Fair Reviewer makes those hidden links visible, for anyone who runs peer review.
+- **0:22.5 conflict**: This is the demo dashboard: real OpenAlex records, running on Relate in your browser. This reviewer never wrote with the author of S zero five, so the usual check passes him. But they share two co-authors. Here's the path, and the papers.
+- **0:39.1 ring**: Some conflicts hide in loops. We planted four fictional reviewers who never wrote together... yet they score each other's papers nine point four. Everyone else? Four. Relate finds the loop with one Cypher query, and flags it for human review.
+- **0:55.2 assign**: Finding conflicts is half the job. Fair Reviewer also fixes the assignment: conflicted slots go from twenty-seven to zero, and expertise barely moves.
+- **1:05.6 whyai**: So why not just paste the data into an AI? We tested six models. The small ones got it wrong. The best Gemini got it right... in seven minutes forty, for two dollars fifty-one.
+- **1:18.2 graph**: Fair Reviewer asks the graph: the same answer in under eight seconds, for a fraction of a cent, with every cited fact re-checked.
+- **1:28.2 own**: Got your own committee? Upload two CSV files, and Fair Reviewer builds the graph from OpenAlex in seconds. Your files never leave the browser.
+- **1:37.5 arch**: Why Relate? It runs inside the browser, so the committee's graph never leaves your machine, and one path query finds hidden links and loops. Relate finds the facts; the AI only explains them.
+- **1:50.9 end**: Research should be judged on its merit... not on who knows whom. Fair Reviewer.
 
-> "Fair Reviewer is for academic peer review: conference program chairs, journal editors and grant panels. They assign researchers to review research, and conflict checks mostly trust what reviewers declare. Researchers have documented collusion rings: reviewers who quietly get assigned to each other's papers and score them up."
+Numbers on screen and where they come from:
 
-Scroll once to "Why not the usual check, or just ask an AI?" and pause on the table for two seconds. Then click **Explore the demo**. A pop-up explains what is real and what is simulated; hold it for two seconds, then click **Start exploring**.
-
-## 0:20 Ask the graph (the dashboard home)
-
-Point at the two cards on the right: "Why not the usual conflict check?" and "Why not just ask an AI chatbot?".
-
-> "This is Relate, Neo4j's embedded graph database, running in this browser tab on real publication records from OpenAlex. A chatbot has never seen this committee and can't show its work. Here the graph does the checking and the AI only explains."
-
-Click "Is there a collusion ring on the committee? Explain the evidence." While it answers:
-
-> "The AI can only walk the graph through tools. Every fact it states carries an evidence id, and the app re-runs a Cypher check for each one: green means the graph confirms it."
-
-Click one green citation chip.
-
-## 0:45 The ring (Ring alert)
-
-Click **Ring alert** in the sidebar.
-
-> "Four reviewers, four institutions, no shared papers, no declared conflicts: every direct check passes. But each bid eagerly on the next one's paper and scored it 9 or 10, while independent reviewers gave 4. One Cypher pattern finds the loop: a quantified path that comes back to where it started."
-
-Point at the score gap, then click **Flag for human review**. Say that the ring is fictional people, planted to show the pattern.
-
-## 1:05 Proof for every flag (Conflicts)
-
-Open **Conflicts**, click the **Hidden link** tab, open a row.
-
-> "Every flag opens its evidence: plain sentences, the path in the graph, the real publications behind each link, and the exact Cypher that found it. Change the policy, say co-authors within 3 years, and every rule re-runs in the browser."
-
-Close the panel, click **Policy** and move the "Co-authored within" slider once.
-
-## 1:20 Assignment (S-05)
-
-Open **Assignment** and pick S-05.
-
-> "Round one put 27 conflicted reviewers on 108 slots. Fair Reviewer picks the best experts with no conflict, lists the strong matches it kept off and why, and the topic match barely moves."
-
-## 1:35 Your own committee
-
-Click **Your committee** in the switch at the top. In the pop-up, click **Try the sample files**.
-
-> "That was the demo. Here is a real committee: eight real recommender-systems papers and 24 real reviewers, from two CSV files with ORCID iDs. The files never leave the browser; only the ids go to OpenAlex. Seconds later every screen shows this committee: six of its 24 current assignments have a conflict, and Fair Reviewer fixes all of them."
-
-## 1:50 Close (For judges)
-
-Open **For judges** and scroll to the architecture diagram.
-
-> "Everything runs in the browser, the AI has a hard five-dollar daily cap, and the whole graph ships as one Relate file you can query from Python, the CLI, or your own agent over MCP. Fair Reviewer: fair academic peer review, with proof."
+- NeurIPS 2025: 21,575 main-track submissions (NeurIPS blog, 30 Sep 2025) and 21,921 technical reviewers (NeurIPS 2025 fact sheet); 21,575 × 21,921 ≈ 473 million possible reviewer–paper pairs.
+- Hidden link: Jian Tang and S-05 (author Yao Ge), via shared co-authors Zhiyong Lu and Qiao Jin, real OpenAlex records.
+- Ring: four fictional reviewers planted in the demo; 9.4 average from each other vs 4.0 from everyone else.
+- Assignment: 27 → 0 conflicted slots; average expertise match 0.880 → 0.876, 99.5% retained.
+- Six-model test (10 Dec 2026): Gemini 4 Carbon right in 7 min 40 s for $2.51; four smaller models wrong or no answer; Gemini 4 Hydrogen right list in 1 min 55 s for $0.31 with 2 of 16 reasons incomplete.
+- Fair Reviewer on the same question (recorded 11 Dec 2026): 20 of 36, 2 of 2 citations confirmed, 7.1 s, $0.0017 of Workers AI (about 64× faster and 1,500× cheaper than Gemini 4 Carbon on this question). Six runs that morning took 6.6 to 10.2 s; the video shows the sixth.
+- The Ask answer and the sample-committee build are shown at 3× speed, labelled on screen; the clock shows real seconds.
