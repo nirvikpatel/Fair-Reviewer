@@ -1,0 +1,41 @@
+{
+  "name": "fair-reviewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Find hidden reviewer conflicts and collusion rings with a Relate graph that runs in your browser.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --config app/vite.config.ts",
+    "build": "node scripts/assets-history.mjs save && vite build --config app/vite.config.ts && node scripts/assets-history.mjs restore",
+    "preview": "wrangler dev",
+    "typecheck": "tsc -p app/tsconfig.json --noEmit && tsc -p worker/tsconfig.json --noEmit",
+    "deploy": "npm run build && npm run deploy:assets && wrangler deploy",
+    "deploy:assets": "node scripts/pages-assets.mjs && wrangler pages deploy .pages-assets --project-name fair-reviewer-assets --branch main --commit-dirty=true && node scripts/pages-assets.mjs check",
+    "data": "python data/build_dataset.py && python data/make_store.py && python scripts/verify.py",
+    "verify": "python scripts/verify.py",
+    "sample-snapshot": "esbuild scripts/sample-snapshot.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/sample-snapshot.mjs --log-level=warning && node node_modules/.cache/sample-snapshot.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@relate/relate-wasm": "1.6.0",
+    "cytoscape": "^3.35.1",
+    "lucide-react": "^1.89.0",
+    "motion": "^15.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261208.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/cytoscape": "^3.31.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "wrangler": "^4.172.1"
+  }
+}

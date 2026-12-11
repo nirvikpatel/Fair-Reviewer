@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens: the shadcn/ui "neutral" theme (https://ui.shadcn.com/docs/theming),
+ * plus three semantic colors used only for meaning:
+ *   conflict (red), hidden tie (amber), ring (violet), clean (green).
+ * Type: Geist and Geist Mono (Vercel, OFL), self-hosted.
+ */
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-subtle: var(--subtle);
+
+  --color-conflict: var(--conflict);
+  --color-conflict-soft: var(--conflict-soft);
+  --color-tie: var(--tie);
+  --color-tie-soft: var(--tie-soft);
+  --color-loop: var(--loop);
+  --color-loop-soft: var(--loop-soft);
+  --color-clean: var(--clean);
+  --color-clean-soft: var(--clean-soft);
+  --color-link: var(--link);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  /* Darker than the shadcn default (0.556) so secondary text, labels and table headers pass WCAG AA comfortably (about 6:1 on white). */
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --subtle: oklch(0.985 0 0);
+
+  --conflict: oklch(0.577 0.215 27.3);
+  --conflict-soft: oklch(0.971 0.013 17.4);
+  --tie: oklch(0.666 0.157 58.3);
+  --tie-soft: oklch(0.987 0.022 95.3);
+  --loop: oklch(0.541 0.247 293);
+  --loop-soft: oklch(0.969 0.016 293.8);
+  --clean: oklch(0.527 0.137 150.1);
+  --clean-soft: oklch(0.982 0.018 155.8);
+  --link: oklch(0.488 0.217 264.4);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { scroll-behavior: smooth; }
+  html, body, #root { min-height: 100%; }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: oklch(0.205 0 0 / 0.12); }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+}
+
+@layer components {
+  .table-head th { @apply h-10 px-3 text-left text-[12.5px] font-medium text-muted-foreground; }
+  .table-row td { @apply px-3 py-3 align-top; }
+}
+
+@utility container-page {
+  @apply mx-auto w-full max-w-6xl px-5 md:px-8;
+}
+
+@utility grid-bg {
+  background-image:
+    linear-gradient(to right, oklch(0.922 0 0 / 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.922 0 0 / 0.55) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@utility dot-bg {
+  background-image: radial-gradient(oklch(0.87 0 0) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+@keyframes dash { to { stroke-dashoffset: 0; } }
+@keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.animate-pulse-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
+
+.prose-answer p { margin: 0.4rem 0; }
+.prose-answer ul { list-style: disc; padding-left: 1.25rem; margin: 0.4rem 0; }
+.prose-answer li { margin: 0.2rem 0; }
+.prose-answer strong { font-weight: 600; }
+
+/* Code blocks with light Cypher highlighting (see components/Code.tsx). */
+.code-kw { color: oklch(0.488 0.217 264.4); font-weight: 500; }
+.code-str { color: oklch(0.527 0.137 150.1); }
+.code-com { color: oklch(0.556 0 0); font-style: italic; }
+.code-param { color: oklch(0.666 0.157 58.3); }
+.code-label { color: oklch(0.541 0.247 293); }
+
+/* The console editor overlays highlighted text under a transparent textarea: keep every glyph the same width. */
+.code-editor .code-kw { font-weight: inherit; }
+.code-editor .code-com { font-style: normal; }
