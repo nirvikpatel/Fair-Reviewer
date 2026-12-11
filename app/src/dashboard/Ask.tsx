@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUp, CircleCheck, CircleX, GitFork, ListChecks, MessageSquare, Orbit, RotateCcw, Settings, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, ArrowUp, ChevronRight, CircleCheck, CircleX, GitFork, ListChecks, MessageSquare, Orbit, RotateCcw, Settings, ShieldCheck, Users } from "lucide-react";
 import { useReady, type Analysis } from "../state/data";
 import { fetchPeople, type BaseData } from "../graph/analysis";
 import { USUAL_CHECK } from "../components/WhyGraph";
@@ -7,6 +7,7 @@ import { Badge, Button, PageHeader, Spinner, cx } from "../components/ui";
 import { ask, AgentError, BARE_RE, CITATION_RE, expandCitation, type AgentAnswer, type ChatMessage, type Step } from "../agent/run";
 import { EvidenceRegistry, TOOL_LABELS } from "../agent/tools";
 import { activeAi, PROVIDERS, setAiSettingsOpen, useAiSettings } from "../agent/settings";
+import { href } from "../lib/router";
 
 interface Turn {
   question: string;
@@ -174,7 +175,12 @@ function AssistantTurn({ t, running }: { t: Turn; running: boolean }) {
       {t.error && (
         <div className="text-sm">
           <div className="font-medium">The assistant could not answer this time.</div>
-          <div className="mt-1 text-muted-foreground">{t.error.message} Everything else in the dashboard works without it.</div>
+          <div className="mt-1 text-muted-foreground">
+            {t.error.message} Everything else works without the AI: the{" "}
+            <a href={href("conflicts")} className="font-medium text-foreground underline-offset-4 hover:underline">Conflicts</a>,{" "}
+            <a href={href("ring")} className="font-medium text-foreground underline-offset-4 hover:underline">Ring alert</a> and{" "}
+            <a href={href("query")} className="font-medium text-foreground underline-offset-4 hover:underline">Cypher console</a> run on the graph alone.
+          </div>
           {SETTINGS_ERRORS.test(t.error.code) && (
             <Button size="sm" className="mt-3" onClick={() => setAiSettingsOpen(true)}>
               <Settings size={14} /> {t.error.code.startsWith("provider-") ? "Check your key in Settings" : "Use your own API key"}
@@ -242,15 +248,38 @@ function useExamples(base: BaseData, analysis: Analysis, suggestions: string[]):
   return ex;
 }
 
-function WhyPanel({ base, analysis, suggestions, onAsk, disabled }: {
-  base: BaseData; analysis: Analysis; suggestions: string[]; onAsk: (q: string) => void; disabled: boolean;
+/** A side card; once a conversation starts it folds to its title and one line, so the answers get the room. */
+function WhyCard({ title, short, compact, children }: { title: string; short: string; compact: boolean; children: ReactNode }) {
+  if (!compact) {
+    return (
+      <div className="rounded-xl border bg-background p-5">
+        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <details className="group rounded-xl border bg-background">
+      <summary className="flex cursor-pointer list-none items-start gap-2 p-4 select-none [&::-webkit-details-marker]:hidden">
+        <ChevronRight size={15} className="mt-0.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+        <span>
+          <span className="block text-[14.5px] font-semibold tracking-tight">{title}</span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{short}</span>
+        </span>
+      </summary>
+      <div className="border-t px-5 pb-5 pt-1">{children}</div>
+    </details>
+  );
+}
+
+function WhyPanel({ base, analysis, suggestions, onAsk, disabled, compact }: {
+  base: BaseData; analysis: Analysis; suggestions: string[]; onAsk: (q: string) => void; disabled: boolean; compact: boolean;
 }) {
   const ex = useExamples(base, analysis, suggestions);
   const pairs = (base.reviewers.length * base.submissions.length).toLocaleString();
   return (
     <div className="space-y-4 lg:sticky lg:top-20">
-      <div className="rounded-xl border bg-background p-5">
-        <h2 className="text-[15px] font-semibold tracking-tight">Why not the usual conflict check?</h2>
+      <WhyCard title="Why not the usual conflict check?" short="It sees only direct links that reviewers report." compact={compact}>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">It only checks the conflicts reviewers report, plus shared email domains: direct links only.</p>
         {ex && (
           <>
@@ -262,9 +291,8 @@ function WhyPanel({ base, analysis, suggestions, onAsk, disabled }: {
             </button>
           </>
         )}
-      </div>
-      <div className="rounded-xl border bg-background p-5">
-        <h2 className="text-[15px] font-semibold tracking-tight">Why not just ask an AI chatbot?</h2>
+      </WhyCard>
+      <WhyCard title="Why not just ask an AI chatbot?" short="Here the graph checks the facts and the AI only explains them." compact={compact}>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
           We tested it: given the records for {pairs} reviewer–paper pairs, smaller AI models got one reviewer's papers wrong, and the best one was right only after minutes
           and dollars for a single question.
@@ -278,7 +306,7 @@ function WhyPanel({ base, analysis, suggestions, onAsk, disabled }: {
             <MessageSquare size={14} className="mt-0.5 shrink-0" /> {ex.aiQuestion}
           </button>
         )}
-      </div>
+      </WhyCard>
       <a href="/judges#why" className="flex items-center gap-1 px-1 text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
         The usual check, an AI with the data, and Fair Reviewer, side by side <ArrowRight size={13} />
       </a>
@@ -416,7 +444,7 @@ export default function Ask({ query }: { query: URLSearchParams }) {
       </div>
 
       <aside className="min-w-0" aria-label="Why a graph">
-        <WhyPanel base={base} analysis={analysis} suggestions={suggestions} onAsk={submit} disabled={running} />
+        <WhyPanel base={base} analysis={analysis} suggestions={suggestions} onAsk={submit} disabled={running} compact={turns.length > 0} />
       </aside>
     </div>
   );

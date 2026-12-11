@@ -22,6 +22,8 @@ export interface GEdge {
   target: string;
   label: string;
   kind: "conflict" | "soft" | "plain" | "ring" | "fair";
+  /** strong: drawn thicker (the main loop); faded: drawn faint so the main loop reads first. */
+  emphasis?: "strong" | "faded";
 }
 export interface EvidenceGraph {
   nodes: GNode[];
@@ -180,7 +182,12 @@ export function listText(items: string[]): string {
 }
 
 /** The ring as a graph: members, their papers, FAVORED edges and the hidden hubs. */
-export async function ringGraph(members: string[], people: Map<string, Person>): Promise<EvidenceGraph> {
+/**
+ * The ring's members and the favourable reviews between them. With `loop` (one cycle, in order), the
+ * members are placed in that order and its edges are marked strong, the rest faded, so the main loop
+ * reads as a circle instead of crossing diagonals.
+ */
+export async function ringGraph(members: string[], people: Map<string, Person>, loop?: string[]): Promise<EvidenceGraph> {
   const nodes = new Map<string, GNode>();
   const edges: GEdge[] = [];
   const favored = await graph.rows<{ r: string; a: string; s: string; score: number }>(
@@ -193,19 +200,27 @@ export async function ringGraph(members: string[], people: Map<string, Person>):
      UNWIND xs AS x RETURN x, h.id AS m, h.name AS name, coalesce(h.synthetic, false) AS syn`,
     { m: members },
   );
-  for (const m of members) {
+  const order = loop?.length ? [...loop.filter((m) => members.includes(m)), ...members.filter((m) => !loop.includes(m))] : members;
+  for (const m of order) {
     nodes.set(m, { id: m, label: nameOf(people, m), kind: "ring", synthetic: people.get(m)?.synthetic, sub: people.get(m)?.institution });
   }
   // Members are drawn around a circle in this order; only label edges between
   // neighbours so the labels of the diagonals do not pile up in the middle.
   const adjacent = (a: string, b: string) => {
-    const i = members.indexOf(a);
-    const j = members.indexOf(b);
+    const i = order.indexOf(a);
+    const j = order.indexOf(b);
     const d = Math.abs(i - j);
-    return d === 1 || d === members.length - 1;
+    return d === 1 || d === order.length - 1;
+  };
+  const onLoop = (a: string, b: string) => {
+    if (!loop?.length) return false;
+    const i = loop.indexOf(a);
+    return i >= 0 && loop[(i + 1) % loop.length] === b;
   };
   for (const f of favored) {
-    edges.push({ id: `f:${f.r}:${f.a}:${f.s}`, source: f.r, target: f.a, label: adjacent(f.r, f.a) ? `${f.s} · scored ${f.score}` : "", kind: "ring" });
+    const main = onLoop(f.r, f.a);
+    const label = (loop?.length ? main : adjacent(f.r, f.a)) ? `${f.s} · scored ${f.score}` : "";
+    edges.push({ id: `f:${f.r}:${f.a}:${f.s}`, source: f.r, target: f.a, label, kind: "ring", emphasis: loop?.length ? (main ? "strong" : "faded") : undefined });
   }
   for (const h of hubs) {
     if (!nodes.has(h.m)) nodes.set(h.m, { id: h.m, label: h.name, kind: "person", synthetic: h.syn, sub: "Shared co-author" });

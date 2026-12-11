@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Play } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, Play, TriangleAlert } from "lucide-react";
 import { graph } from "../graph/client";
 import { QUERIES } from "../graph/queries";
 import { policyParams } from "../graph/analysis";
@@ -7,9 +7,19 @@ import { useReady } from "../state/data";
 import { Button, Card, Disclosure, Empty, Kbd, PageHeader, Segmented, Spinner } from "../components/ui";
 import { PathGraph } from "../components/PathGraph";
 import { CONSOLE_KEY } from "../components/CypherBlock";
+import { highlight } from "../components/Code";
+import { countLabel, formatMs } from "../lib/numbers";
 import type { EvidenceGraph, GNode } from "../graph/evidence";
 
+/** Finds every loop from any reviewer: no planted id, so it shows discovery rather than a known answer. */
+const ANY_LOOP = {
+  name: "find-every-review-loop",
+  description: "Every loop of favourable reviews on the committee, starting from any reviewer. No person is named in the query.",
+  cypher: "// FAVORED: asked to review the other's paper and scored it 8 or more.\nMATCH p = (a:Reviewer)-[:FAVORED]->{2,6}(a)\nRETURN [n IN nodes(p) | n.name] AS loop, length(p) AS steps, p\nLIMIT 25",
+};
+
 const EXTRA = [
+  ANY_LOOP,
   {
     name: "the-ring-as-a-path",
     description: "The ring's four-step cycle, returned as a path.",
@@ -75,7 +85,58 @@ function toGraph(rows: Record<string, unknown>[]): EvidenceGraph | null {
   return nodes.size ? { nodes: [...nodes.values()], edges: edges.filter((e) => nodes.has(e.source) && nodes.has(e.target)) } : null;
 }
 
-const cell = (v: unknown) => (v === null || v === undefined ? "null" : typeof v === "string" ? v : JSON.stringify(v));
+/** Nodes as (name:Label), relationships as [:TYPE], paths as a chain; anything else as JSON. */
+function brief(v: unknown): string {
+  if (v === null || v === undefined) return "null";
+  if (typeof v === "string") return v;
+  if (Array.isArray(v)) return `[${v.map(brief).join(", ")}]`;
+  if (typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    if (o.kind === "node") {
+      const p = (o.properties as Record<string, unknown>) || {};
+      const label = ((o.labels as string[]) || [])[0];
+      return `(${String(p.name ?? p.title ?? p.id ?? o.id)}${label ? `:${label}` : ""})`;
+    }
+    if (o.kind === "relationship") return `[:${String(o.type)}]`;
+    if (Array.isArray(o.nodes) && Array.isArray(o.relationships)) return (o.nodes as unknown[]).map(brief).join(" → ");
+  }
+  return JSON.stringify(v);
+}
+
+/** Queries that change the graph ask first. Strings and comments are ignored when looking for the keywords. */
+function writes(cypher: string): boolean {
+  const code = cypher.replace(/\/\/[^\n]*/g, "").replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, "''");
+  return /\b(CREATE|MERGE|DELETE|DETACH|SET|REMOVE|DROP)\b/i.test(code);
+}
+
+/** A textarea over a highlighted copy of its own text. It grows with the query, so the two never scroll apart. */
+function CypherEditor({ value, onChange, onRun }: { value: string; onChange: (v: string) => void; onRun: () => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.max(140, el.scrollHeight)}px`;
+  }, [value]);
+  return (
+    <div className="code-editor relative rounded-md border bg-subtle focus-within:border-ring">
+      <pre aria-hidden="true" className="pointer-events-none absolute inset-0 m-0 overflow-hidden whitespace-pre-wrap break-words p-3 font-mono text-[13px] leading-relaxed text-foreground">
+        <code>{highlight(value)}{"\n"}</code>
+      </pre>
+      <textarea
+        ref={ref}
+        className="relative block w-full resize-none overflow-hidden whitespace-pre-wrap break-words bg-transparent p-3 font-mono text-[13px] leading-relaxed text-transparent caret-foreground outline-none selection:bg-foreground/15"
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") onRun(); }}
+        aria-label="Cypher query"
+      />
+    </div>
+  );
+}
 
 /** For your own committee: the same examples without the demo's planted ids. */
 const OWN_EXTRA = [
@@ -85,13 +146,9 @@ const OWN_EXTRA = [
     cypher:
       "MATCH p = (r:Reviewer)-[:COAUTHOR]-(m:Person)-[:COAUTHOR]-(a:Author)\nWHERE r <> a AND NOT (r)-[:COAUTHOR]-(a)\nRETURN p LIMIT 12",
   },
-  {
-    name: "any-ring-as-a-path",
-    description: "A cycle of favourable reviews, if your bids and scores contain one.",
-    cypher: "MATCH p = (a:Reviewer)-[:FAVORED]->{2,6}(a)\nRETURN p LIMIT 1",
-  },
-  EXTRA[2],
+  { ...ANY_LOOP, description: "Every loop of favourable reviews, if your bids and scores contain one. No person is named in the query." },
   EXTRA[3],
+  EXTRA[4],
 ];
 
 export default function Query() {
@@ -118,8 +175,15 @@ export default function Query() {
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [view, setView] = useState<"graph" | "table">("graph");
+  const [pending, setPending] = useState<{ text: string; p: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  const run = async (text = cypher, p = params) => {
+  const run = async (text = cypher, p = params, confirmed = false) => {
+    if (!confirmed && writes(text)) {
+      setPending({ text, p });
+      return;
+    }
+    setPending(null);
     setRunning(true);
     setError(null);
     try {
@@ -181,20 +245,41 @@ export default function Query() {
           {desc && <p className="text-[13px] text-muted-foreground">{desc}</p>}
         </div>
         <div className="p-4">
-          <textarea
-            className="min-h-[140px] w-full resize-y rounded-md border bg-subtle p-3 font-mono text-[13px] leading-relaxed outline-none focus:border-ring"
-            spellCheck={false}
-            value={cypher}
-            onChange={(e) => { setCypher(e.target.value); setSelected(""); }}
-            onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") run(); }}
-            aria-label="Cypher query"
-          />
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <input className="h-9 flex-1 rounded-md border bg-background px-3 font-mono text-[12.5px] outline-none focus:border-ring" value={params} onChange={(e) => setParams(e.target.value)} aria-label="Parameters as JSON" />
+          <CypherEditor value={cypher} onChange={(v) => { setCypher(v); setSelected(""); }} onRun={() => run()} />
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+            <label className="flex-1">
+              <span className="mb-1 block text-[12.5px] font-medium text-muted-foreground">Parameters (JSON)</span>
+              <input className="h-9 w-full rounded-md border bg-background px-3 font-mono text-[12.5px] outline-none focus:border-ring" value={params} onChange={(e) => setParams(e.target.value)} spellCheck={false} />
+            </label>
+            <Button
+              onClick={() => {
+                navigator.clipboard?.writeText(cypher).then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1200);
+                });
+              }}
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}
+            </Button>
             <Button variant="primary" onClick={() => run()} disabled={running}>
               {running ? <Spinner size={14} className="border-t-primary-foreground" /> : <Play size={14} />} Run <span className="hidden text-xs opacity-60 sm:inline">Ctrl Enter</span>
             </Button>
           </div>
+          {pending && (
+            <div className="mt-3 flex flex-col gap-3 rounded-lg border border-tie/50 bg-tie-soft px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between" role="alert">
+              <span className="flex items-start gap-2">
+                <TriangleAlert size={16} className="mt-0.5 shrink-0 text-tie" />
+                <span>
+                  <span className="font-medium">This query changes the graph.</span>{" "}
+                  <span className="text-muted-foreground">It creates, updates or deletes data in this tab. A reload restores the original graph.</span>
+                </span>
+              </span>
+              <span className="flex shrink-0 gap-2">
+                <Button size="sm" onClick={() => setPending(null)}>Cancel</Button>
+                <Button size="sm" variant="primary" onClick={() => run(pending.text, pending.p, true)}>Run it</Button>
+              </span>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -202,14 +287,14 @@ export default function Query() {
       {result && (
         <Card className="mt-4">
           <div className="flex items-center justify-between gap-3 border-b px-4 py-3 text-[13px] text-muted-foreground">
-            <span>{result.rows.length} rows · {result.ms} ms</span>
+            <span>{countLabel(result.rows.length, "row")} · {formatMs(result.ms)}</span>
             {g && <Segmented value={view} onChange={setView} options={[{ value: "graph", label: "Graph" }, { value: "table", label: "Table" }]} />}
           </div>
           <div className="p-4">
             {result.rows.length === 0 ? (
               <Empty>No rows.</Empty>
             ) : view === "graph" && g ? (
-              <PathGraph data={g} layout={g.nodes.length > 12 ? "circle" : "chain"} height={420} legend={false} />
+              <PathGraph data={g} layout={g.nodes.length > 12 || g.nodes.every((n) => n.kind === "ring") ? "circle" : "chain"} height={420} legend={false} />
             ) : (
               <div className="max-h-[520px] overflow-auto">
                 <table className="w-full text-[12.5px]">
@@ -219,7 +304,7 @@ export default function Query() {
                   <tbody className="divide-y">
                     {result.rows.slice(0, 300).map((r, i) => (
                       <tr key={i} className="table-row">
-                        {result.columns.map((c) => <td key={c} className="max-w-[420px] break-words font-mono">{cell(r[c])}</td>)}
+                        {result.columns.map((c) => <td key={c} className="max-w-[420px] break-words font-mono" title={typeof r[c] === "object" && r[c] !== null ? JSON.stringify(r[c]).slice(0, 2000) : undefined}>{brief(r[c])}</td>)}
                       </tr>
                     ))}
                   </tbody>
@@ -235,13 +320,13 @@ export default function Query() {
           <ul className="max-h-80 space-y-2 overflow-y-auto">
             {log.slice(0, 60).map((l, i) => (
               <li key={i} className="rounded-md bg-subtle p-2">
-                <div className="mb-1 text-[11px] text-muted-foreground">{l.ms} ms · {l.rows} rows</div>
+                <div className="mb-1 text-[11px] text-muted-foreground">{formatMs(l.ms)} · {countLabel(l.rows, "row")}</div>
                 <pre className="whitespace-pre-wrap font-mono text-[11.5px]">{l.cypher.slice(0, 400)}</pre>
               </li>
             ))}
           </ul>
         </Disclosure>
-        <p className="mt-3 text-xs text-muted-foreground">Tip: <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> runs the query. Writes stay in this tab until you reload.</p>
+        <p className="mt-3 text-xs text-muted-foreground">Tip: <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> runs the query. A query that changes the graph asks first, and its changes last only until you reload.</p>
       </div>
     </div>
   );

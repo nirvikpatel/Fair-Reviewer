@@ -9,12 +9,13 @@ import { Disclosure, LinkButton, cx } from "../components/ui";
 import { CompareTable, DemoExamples } from "../components/WhyGraph";
 import { prefetchDashboard } from "../lib/prefetch";
 import { FACTS, LINKS } from "../content/facts";
+import { retainedShare } from "../lib/numbers";
 
 const RING_QUERY = `// A collusion ring: favours that close into a loop.
 MATCH p = (a:Reviewer)-[:FAVORED]->{2,6}(a)
 RETURN [n IN nodes(p) | n.name] AS ring`;
 
-const KEPT = `${((FACTS.fairAffinity / FACTS.roundOneAffinity) * 100).toFixed(1)}%`;
+const RETAINED = retainedShare(FACTS.roundOneAffinity, FACTS.fairAffinity);
 
 function Section({ id, eyebrow, title, intro, children, className }: {
   id?: string; eyebrow?: string; title: string; intro?: ReactNode; children: ReactNode; className?: string;
@@ -61,9 +62,9 @@ function SlotBar({ label, bad, total }: { label: string; bad: number; total: num
 
 function ArchBox({ title, text, className }: { title: string; text?: string; className?: string }) {
   return (
-    <div className={cx("rounded-lg border bg-background px-4 py-3", className)}>
-      <div className="text-sm font-semibold">{title}</div>
-      {text && <div className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{text}</div>}
+    <div className={cx("rounded-lg border bg-background px-4 py-3.5", className)}>
+      <div className="text-[15px] font-semibold">{title}</div>
+      {text && <div className="mt-0.5 text-[14px] leading-snug text-foreground/70">{text}</div>}
     </div>
   );
 }
@@ -90,7 +91,7 @@ export default function Landing() {
       {/* Hero: what it does, then the numbers that prove it */}
       <section className="relative overflow-hidden border-b">
         <div className="grid-bg pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
-        <div className="container-page relative grid items-center gap-12 pb-10 pt-16 md:pt-20 lg:grid-cols-[1.15fr_1fr] [&>*]:min-w-0">
+        <div className="container-page relative grid items-center gap-10 pb-10 pt-14 md:pt-16 lg:grid-cols-[1.3fr_1fr] [&>*]:min-w-0">
           <div>
             <Reveal>
               <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
@@ -101,16 +102,15 @@ export default function Landing() {
               </div>
             </Reveal>
             <Reveal delay={0.05}>
-              <h1 className="mt-6 text-[2.5rem] font-semibold leading-[1.06] tracking-tighter sm:text-5xl lg:text-[2.9rem] xl:text-[3.1rem]">
-                Uncover hidden conflicts.
+              <h1 className="mt-5 text-[2.4rem] font-semibold leading-[1.08] tracking-tighter sm:text-[2.6rem] lg:text-[2.35rem] xl:text-[2.6rem]">
+                <span className="lg:whitespace-nowrap">Uncover hidden conflicts.</span>
                 <br />
-                Make peer review fairer.
+                <span className="lg:whitespace-nowrap">Make peer review fairer.</span>
               </h1>
             </Reveal>
             <Reveal delay={0.1}>
-              <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-                Fair Reviewer checks every reviewer against every paper using who has actually published with whom. It finds the conflicts nobody reported and
-                reviewers who score each other up, then proposes a conflict-free assignment, with the evidence behind every finding.
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
+                Find the conflicts nobody reported and reviewers who score each other up, then assign the right reviewers, with the evidence behind every finding.
               </p>
             </Reveal>
             <Reveal delay={0.15}>
@@ -138,7 +138,7 @@ export default function Landing() {
           <Reveal className="rounded-2xl border bg-background/80 backdrop-blur">
             <div className="grid divide-y md:grid-cols-3 md:divide-x md:divide-y-0">
               {[
-                { value: <span className="text-tie">{FACTS.undeclaredCoauthor}</span>, label: "co-author conflicts nobody reported" },
+                { value: <span className="text-conflict">{FACTS.undeclaredCoauthor}</span>, label: "co-author conflicts nobody reported" },
                 { value: <FromTo from={FACTS.roundOneConflicted} to={0} toClass="text-clean" />, label: `conflicted reviewer slots, before and after Fair Reviewer reassigns (of ${FACTS.roundOneSlots})` },
                 { value: <span className="text-loop">{FACTS.ringAvg} <span className="text-muted-foreground">vs</span> {FACTS.othersAvg.toFixed(1)}</span>, label: "scores inside a suspected review ring vs. from everyone else" },
               ].map((x) => (
@@ -149,8 +149,7 @@ export default function Landing() {
               ))}
             </div>
             <p className="border-t px-6 py-3 text-[13px] text-muted-foreground">
-              On GraphLearn 2027, a simulated conference built on real publication records from OpenAlex. Its reported conflicts, bids and scores are simulated, and a
-              conflict is a relationship, not misconduct.
+              Demo results: real publication records from OpenAlex, with simulated bids, scores and reported conflicts. A conflict is a relationship, not misconduct.
             </p>
           </Reveal>
         </div>
@@ -205,8 +204,8 @@ export default function Landing() {
             <div className="mt-2 text-sm text-muted-foreground">reviewer slots: the loop is broken</div>
           </Reveal>
           <Reveal className="rounded-xl border bg-background p-6">
-            <div className="text-sm text-muted-foreground">Expertise kept</div>
-            <div className="mt-3 text-5xl font-semibold tracking-tight tabular-nums">{KEPT}</div>
+            <div className="text-sm text-muted-foreground">Expertise retained</div>
+            <div className="mt-3 text-5xl font-semibold tracking-tight tabular-nums">{RETAINED}</div>
             <div className="mt-2 text-sm text-muted-foreground">
               average expertise match {FACTS.roundOneAffinity.toFixed(3)}, now {FACTS.fairAffinity.toFixed(3)} (0 to 1)
             </div>
@@ -312,34 +311,34 @@ export default function Landing() {
 
       {/* Relate */}
       <Section id="relate" eyebrow="Built on Relate" title="A graph database that runs inside your browser." className="border-t bg-subtle">
-        <Reveal className="rounded-2xl border bg-background p-5 md:p-8">
-          <div className="rounded-xl border-2 border-dashed p-4 md:p-6">
-            <div className="mb-4 font-mono text-xs uppercase tracking-wider text-muted-foreground">Your browser</div>
-            <div className="grid items-center gap-4 md:grid-cols-[1fr_auto_1.2fr_auto_1fr]">
+        <Reveal className="rounded-2xl border bg-background p-5 md:p-10">
+          <div className="rounded-xl border-2 border-dashed border-foreground/25 p-4 md:p-7">
+            <div className="mb-5 font-mono text-[13px] font-medium uppercase tracking-wider text-foreground/70">Your browser</div>
+            <div className="grid items-center gap-5 md:grid-cols-[1fr_auto_1.25fr_auto_1fr]">
               <ArchBox title="Committee data" text="papers, reviewers, and their publications from OpenAlex" />
-              <ArrowRight size={18} className="mx-auto rotate-90 text-muted-foreground md:rotate-0" aria-hidden />
-              <div className="rounded-xl border-2 border-clean bg-clean-soft p-4">
-                <div className="flex items-center gap-2 text-base font-semibold"><Database size={17} /> Relate by Neo4j</div>
-                <div className="mt-1 text-[13px] text-muted-foreground">graph database, running in the page as WebAssembly</div>
-                <code className="mt-3 block overflow-x-auto rounded-md bg-foreground px-3 py-2 font-mono text-[12px] text-background">{"(a:Reviewer)-[:FAVORED]->{2,6}(a)"}</code>
+              <ArrowRight size={20} className="mx-auto rotate-90 text-foreground/50 md:rotate-0" aria-hidden />
+              <div className="rounded-xl border-2 border-clean bg-clean-soft p-5">
+                <div className="flex items-center gap-2 text-[17px] font-semibold"><Database size={18} /> Relate by Neo4j</div>
+                <div className="mt-1 text-[14px] leading-snug text-foreground/70">graph database, running in the page as WebAssembly</div>
+                <code className="mt-3 block overflow-x-auto whitespace-nowrap rounded-md bg-foreground px-3 py-2 font-mono text-[12px] text-background">{"(a:Reviewer)-[:FAVORED]->{2,6}(a)"}</code>
               </div>
-              <ArrowRight size={18} className="mx-auto rotate-90 text-muted-foreground md:rotate-0" aria-hidden />
-              <div className="grid gap-2">
+              <ArrowRight size={20} className="mx-auto rotate-90 text-foreground/50 md:rotate-0" aria-hidden />
+              <div className="grid gap-2.5">
                 <ArchBox title="Conflicts" text="direct and through shared co-authors" />
                 <ArchBox title="Review rings" text="loops of high scores" />
                 <ArchBox title="Assignments" text="best experts, no conflicts" />
               </div>
             </div>
           </div>
-          <div className="mx-auto h-8 w-px border-l-2 border-dashed border-loop/60" aria-hidden />
-          <div className="mx-auto flex max-w-md items-center gap-3 rounded-xl border border-loop/40 bg-loop-soft px-4 py-3">
-            <Bot size={18} className="shrink-0 text-loop" />
-            <div className="text-[13.5px] leading-snug">
+          <div className="mx-auto h-9 w-px border-l-2 border-dashed border-loop/60" aria-hidden />
+          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-loop/50 bg-loop-soft px-5 py-4">
+            <Bot size={20} className="shrink-0 text-loop" />
+            <div className="text-[14.5px] leading-snug">
               <span className="font-semibold">Cloudflare Workers AI, or your own key</span>
-              <span className="block text-muted-foreground">receives your question and the facts it needs; every fact it cites is re-checked against the graph</span>
+              <span className="block text-foreground/70">receives your question and the facts it needs; every fact it cites is re-checked against the graph</span>
             </div>
           </div>
-          <p className="mt-6 text-center text-lg font-semibold tracking-tight">The graph finds the facts. AI explains them.</p>
+          <p className="mt-7 text-center text-xl font-semibold tracking-tight">The graph finds the facts. AI explains them.</p>
         </Reveal>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {[

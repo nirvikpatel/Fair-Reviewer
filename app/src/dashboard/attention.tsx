@@ -5,6 +5,7 @@ import type { LoadInfo } from "../graph/protocol";
 import type { Policy } from "../graph/model";
 import type { Analysis } from "../state/data";
 import { href } from "../lib/router";
+import { retainedShare } from "../lib/numbers";
 
 export interface AttentionItem {
   key: string;
@@ -34,13 +35,10 @@ export function ringAverages(analysis: Analysis) {
   };
 }
 
-/** Share of the usual assignment's expertise match that the conflict-free assignment keeps, e.g. "99.5%". */
-export function expertiseKept(analysis: Analysis): string | null {
-  // From the averages as shown (3 decimals), so the percentage matches the numbers beside it.
-  const b = Number(analysis.baselineStats.avgAffinity.toFixed(3));
-  const f = Number(analysis.fairStats.avgAffinity.toFixed(3));
-  if (!b || !analysis.baselineStats.total) return null;
-  return `${Math.min(100, (f / b) * 100).toFixed(1)}%`;
+/** Share of the usual assignment's expertise match that the conflict-free assignment retains, e.g. "99.5%". */
+export function expertiseRetained(analysis: Analysis): string | null {
+  if (!analysis.baselineStats.total) return null;
+  return retainedShare(analysis.baselineStats.avgAffinity, analysis.fairStats.avgAffinity);
 }
 
 /** What a chair should look at first, in order. */
@@ -55,7 +53,7 @@ export function attentionItems(base: BaseData, analysis: Analysis, policy: Polic
   const undeclared = all.filter((c) => c.rules.includes("COAUTHOR") && !c.declared).length;
   const hasDeclared = base.counts.declared > 0;
   const { gap, ringAvg, othersAvg } = ringAverages(analysis);
-  const kept = expertiseKept(analysis);
+  const kept = expertiseRetained(analysis);
 
   const out: AttentionItem[] = [];
   if (ring) {
@@ -79,12 +77,15 @@ export function attentionItems(base: BaseData, analysis: Analysis, policy: Polic
       key: "baseline",
       to: href("assign"),
       tone: b.hardConflicts ? "bg-conflict-soft text-conflict" : "bg-clean-soft text-clean",
-      ink: b.hardConflicts ? "text-conflict" : "text-clean",
+      // The figure reads "before → after": the colour is for the result, so a resolved 0 is green.
+      ink: f.hardConflicts ? "text-conflict" : "text-clean",
       icon: <ListChecks size={17} />,
       figure: `${b.hardConflicts} → ${f.hardConflicts}`,
       label: own ? "conflicted slots, your assignment vs. proposed" : "conflicted reviewer slots, usual way vs. proposed",
       title: `${b.hardConflicts} of ${b.total} ${own ? "current reviewer assignments" : "reviewer assignments made the usual way"} have a conflict`,
-      text: `Fair Reviewer proposes all ${base.submissions.length} papers with ${f.hardConflicts} conflicts${kept ? `, keeping ${kept} of the expertise match` : ""}.`,
+      text: f.hardConflicts
+        ? `Fair Reviewer's proposal still has ${plural(f.hardConflicts, "conflicted slot")}. Add reviewers or change the policy.`
+        : `Fair Reviewer proposes conflict-free reviewer assignments for ${f.papersShort ? `${base.submissions.length - f.papersShort} of ${base.submissions.length}` : `all ${base.submissions.length}`} papers${kept ? `, retaining ${kept} of the expertise match` : ""}.`,
       cta: "Resolve",
     });
   } else {
@@ -104,8 +105,9 @@ export function attentionItems(base: BaseData, analysis: Analysis, policy: Polic
   out.push({
     key: "coauthor",
     to: hasDeclared ? href("conflicts", null, { filter: "undeclared" }) : href("conflicts"),
-    tone: "bg-tie-soft text-tie",
-    ink: "text-tie",
+    // Red: a recent co-author is a direct conflict that blocks an assignment (amber is for hidden links).
+    tone: "bg-conflict-soft text-conflict",
+    ink: "text-conflict",
     icon: <ShieldAlert size={17} />,
     figure: (hasDeclared ? undeclared : coauthor).toLocaleString(),
     label: hasDeclared ? "co-author conflicts nobody reported" : "recent co-author conflicts",

@@ -7,9 +7,11 @@ import { LinkButton } from "../components/ui";
 import { Reveal } from "../components/motion";
 import { CompareTable, DemoExamples } from "../components/WhyGraph";
 import { FACTS, LINKS } from "../content/facts";
+import { retainedShare } from "../lib/numbers";
 
 const TOC = [
   ["summary", "In 60 seconds"],
+  ["criteria", "Judging criteria"],
   ["pitch", "Pitch"],
   ["words", "Words used here"],
   ["problem", "Problem"],
@@ -56,6 +58,40 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
     </div>
   );
 }
+
+/** The contest's five criteria and points (Official Rules, section 5), each with the evidence for it. */
+const CRITERIA: { name: string; points: number; text: string; links: [string, string][] }[] = [
+  {
+    name: "Relate and connected context",
+    points: 30,
+    text: "Relate is the only database. Conflicts follow chains of co-authors, a ring is one cycle query, assignments use vector search, and every AI citation is re-checked with Cypher, all in the browser.",
+    links: [["/judges#relate", "How it uses Relate"], ["/app/query", "Cypher console"], ["/app/ring", "Ring alert"]],
+  },
+  {
+    name: "Functionality and completeness",
+    points: 25,
+    text: "The whole workflow runs on the live graph: findings with evidence, a conflict-free assignment, the ring alert, grounded AI answers, an audit log, and the same checks on your own committee.",
+    links: [["/app", "Live dashboard"], ["/judges#tour", "Product tour"], ["/app/setup", "Your committee"]],
+  },
+  {
+    name: "Usefulness",
+    points: 20,
+    text: `For program chairs, journal editors and grant panels: ${FACTS.undeclaredCoauthor} co-author conflicts nobody reported, and ${FACTS.roundOneConflicted} conflicted reviewer slots down to 0.`,
+    links: [["/judges#use-case", "Who it's for"], ["/app/assign/S-05", "Assignment"]],
+  },
+  {
+    name: "Documentation and reproducibility",
+    points: 15,
+    text: "A README with setup steps, the graph as one Relate file, a script that reproduces every number, and the AI test's full method.",
+    links: [[LINKS.readme, "README"], ["/judges#verify", "Verify it yourself"], [LINKS.aiTest, "AI test method"]],
+  },
+  {
+    name: "Creativity",
+    points: 10,
+    text: "Collusion rings found as loops in a graph, and an AI assistant that can only cite facts the graph confirms.",
+    links: [["/judges#why", "Why a graph"], ["/judges#ai", "Grounded AI"]],
+  },
+];
 
 const M = ({ children }: { children: ReactNode }) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[13px] text-foreground">{children}</code>;
 
@@ -104,7 +140,7 @@ export default function Judges() {
                 [FACTS.pairs.toLocaleString("en-US"), "reviewer–paper pairs checked"],
                 [FACTS.relationships.toLocaleString("en-US"), "relationships in the graph"],
                 [`${FACTS.roundOneConflicted} to 0`, "conflicted reviewer slots"],
-                [`${((FACTS.fairAffinity / FACTS.roundOneAffinity) * 100).toFixed(1)}%`, "of the expertise match kept"],
+                [retainedShare(FACTS.roundOneAffinity, FACTS.fairAffinity), "of the expertise match retained"],
               ].map(([v, l]) => (
                 <div key={l} className="bg-background p-4">
                   <div className="text-2xl font-semibold tracking-tight tabular-nums">{v}</div>
@@ -141,6 +177,44 @@ export default function Judges() {
             <p className="mt-6 border-t pt-4 text-[13.5px] text-muted-foreground">
               Real publication records from OpenAlex; the conference, bids, scores and reported conflicts are simulated, and the ring is four fictional people.
             </p>
+          </section>
+
+          <section>
+            <H2 id="criteria" kicker="Judging criteria">Where to find the evidence for each criterion</H2>
+            <P>In the order of the official points. Every link opens the live app or the part of this brief that shows it.</P>
+            <div className="mt-6 overflow-x-auto rounded-lg border">
+              <table className="w-full min-w-[560px] text-sm">
+                <thead className="table-head border-b bg-subtle">
+                  <tr><th className="!pl-4">Criterion</th><th>What to look at</th><th className="!pr-4">Open</th></tr>
+                </thead>
+                <tbody className="divide-y">
+                  {CRITERIA.map((c) => (
+                    <tr key={c.name} className="table-row">
+                      <td className="!pl-4">
+                        <div className="font-medium">{c.name}</div>
+                        <div className="text-[13px] text-muted-foreground">{c.points} points</div>
+                      </td>
+                      <td className="text-muted-foreground">{c.text}</td>
+                      <td className="!pr-4">
+                        <ul className="space-y-1">
+                          {c.links.map(([to, label]) => (
+                            <li key={to}>
+                              <a
+                                href={to}
+                                {...(to.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
+                                className="inline-flex items-center gap-1 whitespace-nowrap font-medium underline-offset-4 hover:underline"
+                              >
+                                {label} {to.startsWith("http") ? <ExternalLink size={12} /> : <ArrowRight size={13} />}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
 
           <section>

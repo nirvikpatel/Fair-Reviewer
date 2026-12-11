@@ -106,7 +106,8 @@ export function PathGraph({ data, height = 320, layout = "chain", onSelect, edge
         data: {
           id: e.id, source: e.source, target: e.target, label: e.label, color: EDGE[e.kind],
           style: e.kind === "soft" ? "dashed" : "solid", arrow: e.kind === "ring" ? "triangle" : "none",
-          width: e.kind === "plain" ? 1.25 : 1.75,
+          width: e.emphasis === "strong" ? 3.25 : e.kind === "plain" ? 1.25 : 1.75,
+          opacity: e.emphasis === "faded" ? 0.3 : 1,
         },
       })),
     ];
@@ -147,6 +148,7 @@ export function PathGraph({ data, height = 320, layout = "chain", onSelect, edge
           selector: "edge",
           style: {
             width: "data(width)" as never,
+            opacity: "data(opacity)" as never,
             "line-color": "data(color)",
             "line-style": "data(style)" as never,
             "curve-style": "bezier",

@@ -69,9 +69,9 @@ Works in Chrome, Edge, Firefox and Safari. Nothing to install, no login. The das
 1. Open the **[landing page](https://fair-reviewer.nirvik.workers.dev)** and click **Explore the live demo**. The graph (7,174 nodes, 23,097 relationships) loads into Relate in your tab in a few seconds, and you land on the **[Overview](https://fair-reviewer.nirvik.workers.dev/app)**: the ring, 27 conflicted slots resolved to 0, and 48 co-author conflicts nobody reported.
 2. **[Ring alert](https://fair-reviewer.nirvik.workers.dev/app/ring)**: four reviewers who never wrote together bid on each other's papers and scored them 9.4 on average, while independent reviewers gave the same papers 4.0.
 3. **[Conflicts](https://fair-reviewer.nirvik.workers.dev/app/conflicts)**: open any row to see the path in the graph, the publications behind it and the Cypher that found it.
-4. **[Assignment](https://fair-reviewer.nirvik.workers.dev/app/assign/S-05)**: compare "Topic matching alone" with "Fair Reviewer assigns", and see the strong matches kept off the paper and why.
+4. **[Assignment](https://fair-reviewer.nirvik.workers.dev/app/assign/S-05)**: compare "Expertise matching alone" with "Fair Reviewer assigns", and see the strong matches kept off the paper and why. Click **Approve this assignment**, then **View it** to see the decision in the **Audit log**, linked to the paper and reviewers in the graph.
 5. **[Ask the graph](https://fair-reviewer.nirvik.workers.dev/app/ask)**: click "Is there a collusion ring on the committee?". Green citation chips are facts the app re-checked against the graph with Cypher.
-6. **[Cypher console](https://fair-reviewer.nirvik.workers.dev/app/query)**: run any of the app's queries yourself, as a table or a graph.
+6. **[Cypher console](https://fair-reviewer.nirvik.workers.dev/app/query)**: run any of the app's queries yourself, as a table or a graph. It opens on `find-every-review-loop`, which finds the ring without naming anyone.
 7. **[Your committee](https://fair-reviewer.nirvik.workers.dev/app/setup)**: click **Try the sample files**. Eight real 2025 recommender-systems papers and 24 real reviewers become a graph in a few seconds, and every screen above now shows that committee.
 
 The **[brief for judges](https://fair-reviewer.nirvik.workers.dev/judges)** covers the pitch, the use case, how it uses Relate, where data lives and how it is secured, with diagrams.
@@ -135,14 +135,14 @@ The site has three parts: a short landing page (`/`), the dashboard (`/app`) and
 
 | Dashboard screen | What you see |
 |---|---|
-| **Overview** (home) | "Needs your attention" with the key number for each: the ring's score gap, conflicted slots before and after, and the co-author conflicts nobody reported, each one click from its proof. Direct conflicts and hidden links counted apart, a five-step path for first-time visitors, and the usual way vs. Fair Reviewer's proposal. |
+| **Overview** (home) | "Needs your attention" with the key number for each: the ring's score gap, conflicted slots before and after, and the co-author conflicts nobody reported, each one click from its proof. Direct conflicts and hidden links counted apart, a six-step clickable path for first-time visitors that ends at the audit log, and the usual way vs. Fair Reviewer's proposal. |
 | **Ask the graph** | The question box and suggested questions, labelled by task. The assistant (gpt-oss-120b on Cloudflare Workers AI, or your own OpenAI, Anthropic, Gemini or OpenRouter key via **Settings**) can only learn facts through graph tools and must cite them; every citation is re-checked. Beside it: why the usual check and an AI given the data fall short, each with an example you can ask in one click. |
 | **Conflicts** | All 2,736 reviewer-paper pairs checked with five rules. Filter by rule or "nobody declared it", a reviewer-by-paper conflict map, and an evidence panel per conflict: plain sentences, the subgraph, the publications (linked to OpenAlex) and the exact Cypher. A policy panel changes the windows (co-authored within N years, same institution within N years, at least K shared co-authors) and re-runs every rule live. |
 | **Assignment** | Three reviewers per paper, at most four papers per reviewer, best topic match first, no conflicts. For each paper: who topic matching alone would pick (with their conflicts), who Fair Reviewer assigns and why, and the strong matches that were kept off. CSV export of the assignment and of all conflicts. |
 | **Add a real researcher** | Search anyone on OpenAlex, write their real 2019-2026 publications into the graph, embed their profile with Workers AI, and see their conflicts with the 36 papers seconds later. |
 | **Ring alert** | The ring as a graph, plus four independent signals: the score gap, where the members' bids went, hidden links between members, and every cycle. "Flag for human review" records a decision. |
-| **Cypher console** | Every query behind the app, editable, with table and graph views, plus a log of every query the app has run. |
-| **Audit log** | Decisions and AI runs, stored in the same graph and linked to the people and papers they touched. Exportable as JSON. The demo and your own committee keep separate logs. |
+| **Cypher console** | Every query behind the app, editable with highlighting, with table and graph views, plus a log of every query the app has run. It opens on a query that finds every review loop from any reviewer, so the ring is discovered, not looked up. A query that would change the graph asks first. |
+| **Audit log** | Decisions and AI runs, stored in the same graph and linked to the people and papers they touched, each link one click from that paper or person. Exportable as JSON. The demo and your own committee keep separate logs. |
 | **Your committee** | Upload papers and reviewers as CSV, or try the sample files; see [Use your own committee](#use-your-own-committee). |
 
 ![Evidence for a conflict](docs/img/evidence.png)

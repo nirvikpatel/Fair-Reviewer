@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronRight, Download, Search } from "lucide-react";
+import { Check, ChevronRight, Download, Search } from "lucide-react";
 import { useReady } from "../state/data";
 import { go } from "../lib/router";
 import { download, toCsv } from "../lib/download";
@@ -14,6 +14,14 @@ type Filter = "ALL" | Rule;
 const FILTERS: Filter[] = ["ALL", "COAUTHOR", "INSTITUTION", "SHARED_COAUTHORS", "DECLARED", "RING"];
 type Severity = "all" | "hard" | "soft";
 const PAGE = 20;
+
+type Sort = "unreported" | "blocking" | "hidden" | "name";
+const SORTS: { value: Sort; label: string }[] = [
+  { value: "unreported", label: "Not reported first" },
+  { value: "blocking", label: "Blocking first" },
+  { value: "hidden", label: "Hidden links first" },
+  { value: "name", label: "Reviewer name" },
+];
 
 function ConflictMap({ onPick }: { onPick: (c: Conflict) => void }) {
   const { base, analysis } = useReady();
@@ -76,6 +84,8 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
   const [text, setText] = useState(query.get("q") || "");
   const [onlyUndeclared, setOnlyUndeclared] = useState(query.get("filter") === "undeclared");
   const [limit, setLimit] = useState(PAGE);
+  // Lead with what the usual check misses: conflicts nobody reported. Without reported lists, blocking first.
+  const [sort, setSort] = useState<Sort>(base.counts.declared > 0 ? "unreported" : "blocking");
   const demo = base.mode === "demo";
 
   const open = arg ? analysis.conflicts.get(arg) || null : null;
@@ -105,10 +115,22 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
         return `${names} ${c.submission} ${s?.ref || ""} ${s?.title}`.toLowerCase().includes(needle);
       })
       .sort((a, b) => {
-        const sev = (x: Conflict) => (x.severity === "hard" ? (x.rules.includes("RING") ? 1 : 0) : 2);
-        return sev(a) - sev(b) || b.rules.length - a.rules.length || a.submission.localeCompare(b.submission);
+        const blocking = (x: Conflict) => (isBlocked(x, policy) ? (x.severity === "hard" ? (x.rules.includes("RING") ? 1 : 0) : 2) : 3);
+        const rank = (x: Conflict) => {
+          if (sort === "unreported") return x.declared || x.rules.includes("AUTHOR") ? 3 : x.rules.includes("COAUTHOR") ? 0 : x.severity === "hard" ? 1 : 2;
+          if (sort === "hidden") return x.severity === "soft" ? 0 : 1 + blocking(x);
+          if (sort === "blocking") return blocking(x);
+          return 0;
+        };
+        const name = (x: Conflict) => base.people.get(x.reviewer)?.name || x.reviewer;
+        return (
+          rank(a) - rank(b) ||
+          (sort === "name" ? name(a).localeCompare(name(b)) : 0) ||
+          b.rules.length - a.rules.length ||
+          a.submission.localeCompare(b.submission)
+        );
       });
-  }, [analysis, base, filter, sev, text, onlyUndeclared]);
+  }, [analysis, base, policy, filter, sev, text, onlyUndeclared, sort]);
 
   const exportCsv = () => {
     const out: (string | number)[][] = [["paper_id", "submission_id", "reviewer_openalex_id", "reviewer_orcid", "reviewer_name", "rules", "blocks_assignment", "declared"]];
@@ -145,7 +167,7 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
             text: `No direct link, but ${policy.minShared}+ shared co-authors. ${policy.excludeHidden ? "Kept off assignments by the current policy." : "A warning to check; not blocked by the current policy."}`,
           },
           {
-            key: "undeclared", value: counts.undeclared, tone: "text-foreground", label: "Co-author conflicts nobody reported",
+            key: "undeclared", value: counts.undeclared, tone: "text-conflict", label: "Co-author conflicts nobody reported",
             text: demo ? "Measured against the demo's simulated lists of reported conflicts." : "Recent co-authors missing from the reported conflicts.",
           },
         ].map((card) => {
@@ -159,9 +181,22 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
                 else setSev(active ? "all" : (card.key as Severity));
               }}
               aria-pressed={active}
-              className={cx("rounded-xl border bg-card p-4 text-left transition-colors hover:bg-subtle", active && "border-foreground/60 bg-subtle")}
+              className={cx(
+                "rounded-xl border bg-card p-4 text-left transition-colors hover:border-foreground/40 hover:bg-subtle",
+                active && "border-foreground bg-subtle ring-1 ring-foreground",
+              )}
             >
-              <div className={cx("text-2xl font-semibold tracking-tight tabular-nums", card.tone)}>{card.value.toLocaleString()}</div>
+              <div className="flex items-start justify-between gap-2">
+                <div className={cx("text-2xl font-semibold tracking-tight tabular-nums", card.tone)}>{card.value.toLocaleString()}</div>
+                <span
+                  className={cx(
+                    "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium",
+                    active ? "bg-foreground text-background" : "border text-muted-foreground",
+                  )}
+                >
+                  {active ? <><Check size={12} /> Filtering</> : "Filter"}
+                </span>
+              </div>
               <div className="mt-0.5 text-sm font-medium">{card.label}</div>
               <div className="mt-1 text-[12.5px] leading-snug text-muted-foreground">{card.text}</div>
             </button>
@@ -204,14 +239,25 @@ export default function Conflicts({ arg, query }: { arg: string | null; query: U
                 />
               </div>
               <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
-                <input type="checkbox" checked={onlyUndeclared} onChange={(e) => setOnlyUndeclared(e.target.checked)} className="accent-neutral-900" />
+                <input type="checkbox" checked={onlyUndeclared} onChange={(e) => { setOnlyUndeclared(e.target.checked); setLimit(PAGE); }} className="accent-neutral-900" />
                 Only co-author conflicts nobody reported
+              </label>
+              <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+                Sort
+                <select
+                  className="h-9 rounded-md border bg-background px-2 text-sm text-foreground outline-none focus:border-ring"
+                  value={sort}
+                  onChange={(e) => { setSort(e.target.value as Sort); setLimit(PAGE); }}
+                >
+                  {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
               </label>
             </div>
             {rows.length === 0 ? (
               <div className="px-4 pb-4"><Empty>No conflicts match these filters.</Empty></div>
             ) : (
-              <div className="overflow-x-auto">
+              // relative: keeps the table's screen-reader-only label inside this scroll area on phones.
+              <div className="relative overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="table-head border-y bg-subtle">
                     <tr>

@@ -8,7 +8,7 @@ import { PolicyButton } from "../components/PolicyPanel";
 import { LiveReviewer } from "../components/LiveReviewer";
 import { isBlocked, pairKey, paperLabel, relativeAffinity, topicOnly } from "../graph/analysis";
 import { recordDecision } from "../ledger/ledger";
-import { expertiseKept } from "./attention";
+import { expertiseRetained } from "./attention";
 
 function PaperDetail({ id }: { id: string }) {
   const { base, analysis, policy } = useReady();
@@ -25,6 +25,9 @@ function PaperDetail({ id }: { id: string }) {
     .sort((a, b) => b.affinity - a.affinity)
     .slice(0, 6);
   const roundOne = base.baseline.filter((r) => r.submission === id);
+  // Bars are the match itself on its 0 to 1 scale; only scores uploaded on another scale are drawn relative to this committee.
+  const [lo, hi] = base.affinityRange;
+  const unitScale = lo >= 0 && hi <= 1;
 
   return (
     <div className="space-y-6">
@@ -78,7 +81,9 @@ function PaperDetail({ id }: { id: string }) {
         </div>
         <div className="rounded-lg border border-foreground/80 p-4">
           <div className="text-sm font-medium">Fair Reviewer assigns</div>
-          <p className="text-[13px] text-muted-foreground">Best matches with no conflict</p>
+          <p className="text-[13px] text-muted-foreground">
+            Best matches with no conflict · bars: expertise match, {unitScale ? "0 to 1" : "lowest to highest in this committee"}
+          </p>
           <ul className="mt-3 space-y-3">
             {fair.reviewers.map((r) => {
               const overlap = base.topicOverlap.get(pairKey(r.id, id));
@@ -88,7 +93,7 @@ function PaperDetail({ id }: { id: string }) {
                     <span className="flex items-center gap-1.5 font-medium"><Check size={14} className="text-clean" /> {name(r.id)}</span>
                     <span className="tabular-nums text-muted-foreground">{r.affinity.toFixed(3)}</span>
                   </div>
-                  <div className="mt-1.5"><Meter value={relativeAffinity(base, r.affinity)} /></div>
+                  <div className="mt-1.5" title={unitScale ? `${r.affinity.toFixed(3)} on a 0 to 1 scale` : undefined}><Meter value={unitScale ? r.affinity : relativeAffinity(base, r.affinity)} /></div>
                   <div className="mt-1 text-[12.5px] text-muted-foreground">
                     {[r.bid && `bid: ${r.bid}`, overlap?.topics[0], r.overload && "one paper over the usual load"].filter(Boolean).join(" · ")}
                   </div>
@@ -159,7 +164,14 @@ function PaperDetail({ id }: { id: string }) {
         >
           Approve this assignment
         </Button>
-        {saved && <span className="inline-flex items-center gap-1 text-sm text-clean"><Check size={14} /> Saved to the audit log</span>}
+        {saved && (
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="inline-flex items-center gap-1 text-clean"><Check size={14} /> Saved to the audit log</span>
+            <a href={href("audit")} className="inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline">
+              View it <ArrowRight size={14} />
+            </a>
+          </span>
+        )}
       </div>
     </div>
   );
@@ -190,7 +202,7 @@ export default function Assign({ arg }: { arg: string | null }) {
     download("fair-assignment.csv", toCsv(rows), "text/csv");
   };
   const hasBaseline = b.total > 0;
-  const kept = expertiseKept(analysis);
+  const kept = expertiseRetained(analysis);
   const slots = base.submissions.length * info.meta.reviewersPerPaper;
   const open = analysis.fair.reduce((n, a) => n + a.missing, 0);
   const filled = slots - open;
@@ -219,7 +231,7 @@ export default function Assign({ arg }: { arg: string | null }) {
               analysis.rings.length
                 ? { label: "Ring members on each other's papers", from: b.ringInternal, to: f.ringInternal, tone: f.ringInternal ? "text-loop" : "text-clean", note: f.ringInternal ? "the loop still reviews itself" : "the loop is broken" }
                 : { label: "Slots with a hidden link", from: b.softConflicts, to: f.softConflicts, tone: f.softConflicts ? "text-tie" : "text-clean", note: policy.excludeHidden ? "kept off by the policy" : "allowed by the policy" },
-              { label: "Expertise kept", from: null, to: kept || "–", tone: "text-foreground", note: `average match ${b.avgAffinity.toFixed(3)}, now ${f.avgAffinity.toFixed(3)}` },
+              { label: "Expertise retained", from: null, to: kept || "–", tone: "text-foreground", note: `average match ${b.avgAffinity.toFixed(3)}, now ${f.avgAffinity.toFixed(3)} (0 to 1)` },
             ]
           : [
               { label: "Slots with a conflict", from: null, to: f.hardConflicts, tone: f.hardConflicts ? "text-conflict" : "text-clean", note: "in the proposed assignment" },
@@ -242,10 +254,23 @@ export default function Assign({ arg }: { arg: string | null }) {
           </div>
         ))}
       </div>
+      {open > 0 && (
+        <div className="mb-3 flex items-start gap-2.5 rounded-lg border border-tie/50 bg-tie-soft px-4 py-3 text-sm" role="status">
+          <TriangleAlert size={16} className="mt-0.5 shrink-0 text-tie" />
+          <span>
+            <span className="font-medium">
+              {open} of {slots} reviewer slots are open on {f.papersShort} paper{f.papersShort === 1 ? "" : "s"}.
+            </span>{" "}
+            <span className="text-muted-foreground">
+              Every remaining expert for them has a conflict under the current policy. Add a researcher, or change the policy. Papers marked "short" in the list need one.
+            </span>
+          </span>
+        </div>
+      )}
       <p className="mb-6 text-[13px] leading-relaxed text-muted-foreground">
         <span className="font-medium text-foreground">Proposed assignment:</span> {filled} of {slots} reviewer slots filled ({base.submissions.length} papers × {info.meta.reviewersPerPaper}).
-        {open > 0 ? ` ${open} slot${open > 1 ? "s stay" : " stays"} open because every remaining expert has a conflict.` : " No slot needed a conflicted reviewer."}{" "}
-        A slot is left open rather than given to a reviewer with a conflict. Nothing is sent anywhere: approve paper by paper (saved to the audit log) or export the CSV.
+        {open > 0 ? "" : " No slot needed a conflicted reviewer."} A slot is left open rather than given to a reviewer with a conflict. Nothing is sent anywhere: approve paper by
+        paper (saved to the audit log) or export the CSV.
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[300px_1fr]">

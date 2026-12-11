@@ -7,7 +7,7 @@ const KEYWORDS = new Set(
 );
 
 /** Very small Cypher highlighter that returns React nodes (no HTML strings). */
-function highlight(code: string): ReactNode[] {
+export function highlight(code: string): ReactNode[] {
   const out: ReactNode[] = [];
   const re = /(\/\/[^\n]*)|('(?:[^'\\]|\\.)*')|(\$\w+)|(:[A-Z][A-Za-z_]*)|(\b[A-Za-z_]+\b)/g;
   let last = 0;

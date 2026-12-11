@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { ArrowRight, Download } from "lucide-react";
 import { graph } from "../graph/client";
 import { exportLedger, onLedgerChange } from "../ledger/ledger";
 import { download } from "../lib/download";
-import { Badge, Button, Card, CardBody, CardHeader, Disclosure, Empty, PageHeader } from "../components/ui";
+import { Badge, Button, Card, CardBody, CardHeader, Disclosure, LinkButton, PageHeader } from "../components/ui";
 import { Code } from "../components/Code";
+import { href } from "../lib/router";
 
-interface DecisionRow { id: string; kind: string; note: string; at: string; targets: string[] }
+interface DecisionRow { id: string; kind: string; note: string; at: string; targets: string[]; ids: string[]; kinds: string[] }
 interface RunRow { id: string; question: string; at: string; steps: number; verified: number; unverified: number }
 interface StepRow { step: number; tool: string; args: string; touched: string[] }
 
 const DECISIONS = `MATCH (d:Decision)
 OPTIONAL MATCH (d)-[:ON]->(n)
 RETURN d.id AS id, d.kind AS kind, d.note AS note, d.at AS at,
-       collect(coalesce(n.name, n.id)) AS targets
+       collect(coalesce(n.name, n.id)) AS targets,
+       collect(n.id) AS ids, collect(labels(n)[0]) AS kinds
 ORDER BY at DESC`;
 const RUNS = `MATCH (r:AgentRun)
 RETURN r.id AS id, r.question AS question, r.at AS at, r.steps AS steps,
@@ -26,6 +28,30 @@ const KIND_LABEL: Record<string, string> = {
   "approve-assignment": "Approved",
   "flag-ring": "Ring flagged",
 };
+
+/** An empty card that says what will appear here and how to create it. */
+function EmptyState({ title, text, actions }: { title: string; text: string; actions: { to: string; label: string }[] }) {
+  return (
+    <div className="rounded-lg border border-dashed px-5 py-8 text-center">
+      <div className="text-sm font-medium">{title}</div>
+      <p className="mx-auto mt-1 max-w-sm text-[13.5px] leading-relaxed text-muted-foreground">{text}</p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {actions.map((a, i) => (
+          <LinkButton key={a.to} href={a.to} size="sm" variant={i === 0 ? "primary" : "outline"}>
+            {a.label} <ArrowRight size={14} />
+          </LinkButton>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A link to where a recorded entity lives in the dashboard. */
+function entityLink(id: string, name: string, kind: string): string | null {
+  if (kind === "Submission") return href("assign", id);
+  if (kind === "Reviewer" || kind === "Person" || kind === "Author") return href("conflicts", null, { q: name });
+  return null;
+}
 
 function RunSteps({ id }: { id: string }) {
   const [rows, setRows] = useState<StepRow[] | null>(null);
@@ -75,7 +101,11 @@ export default function Audit() {
           <CardHeader title={`Decisions (${decisions.length})`} />
           <CardBody className="pt-3">
             {decisions.length === 0 ? (
-              <Empty>No decisions yet. Open a conflict, an assignment or the ring alert to record one.</Empty>
+              <EmptyState
+                title="No decisions yet"
+                text="Approve an assignment or flag the ring alert to create an audit record, linked to the people and papers it concerns."
+                actions={[{ to: href("assign", "S-05"), label: "Review assignments" }, { to: href("ring"), label: "Open the ring alert" }]}
+              />
             ) : (
               <ul className="divide-y">
                 {decisions.map((d) => (
@@ -85,7 +115,17 @@ export default function Audit() {
                       <span className="text-xs text-muted-foreground">{new Date(d.at).toLocaleString()}</span>
                     </div>
                     <p className="mt-1.5 text-sm">{d.note}</p>
-                    <p className="mt-0.5 text-[13px] text-muted-foreground">Linked to {d.targets.join(", ")}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground">
+                      <span>Linked in the graph to</span>
+                      {d.targets.map((t, i) => {
+                        const to = d.ids?.[i] ? entityLink(d.ids[i], t, d.kinds?.[i] || "") : null;
+                        return to ? (
+                          <a key={`${t}-${i}`} href={to} className="rounded-md border px-1.5 py-0.5 text-foreground hover:bg-subtle">{t}</a>
+                        ) : (
+                          <span key={`${t}-${i}`} className="rounded-md border px-1.5 py-0.5">{t}</span>
+                        );
+                      })}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -96,7 +136,11 @@ export default function Audit() {
           <CardHeader title={`AI answers (${runs.length})`} />
           <CardBody className="pt-3">
             {runs.length === 0 ? (
-              <Empty>No AI answers yet. Ask the graph a question.</Empty>
+              <EmptyState
+                title="No AI answers yet"
+                text="Ask a question. Its answer, each graph step it took and the evidence it cited are recorded here."
+                actions={[{ to: href("ask"), label: "Ask the graph" }]}
+              />
             ) : (
               <ul className="divide-y">
                 {runs.map((r) => (
@@ -116,6 +160,9 @@ export default function Audit() {
           </CardBody>
         </Card>
       </div>
+      <p className="mt-3 text-[13px] text-muted-foreground">
+        Each record is a node in the Relate graph, joined by ON and TOUCHED relationships to the reviewers, papers and evidence it concerns.
+      </p>
       <div className="mt-6">
         <Disclosure summary="The Cypher behind this page">
           <div className="space-y-3">

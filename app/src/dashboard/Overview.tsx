@@ -5,7 +5,7 @@ import { href } from "../lib/router";
 import { Card, CardBody, CardHeader, PageHeader, Stat, cx } from "../components/ui";
 import { Reveal } from "../components/motion";
 import { pairKey } from "../graph/analysis";
-import { attentionItems, expertiseKept, type AttentionItem } from "./attention";
+import { attentionItems, expertiseRetained, type AttentionItem } from "./attention";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -40,18 +40,28 @@ function FindingCard({ it }: { it: AttentionItem }) {
   );
 }
 
-/** A short path through the demo for someone seeing it for the first time. */
+/** A short path through the demo for someone seeing it for the first time. Each step is a link. */
 function StartHere({ steps }: { steps: { to: string; title: string; text: string }[] }) {
   return (
     <Card>
-      <CardHeader title="New here? Try these in order" description="About two minutes. Every page shows the graph query behind it." />
-      <ol className="mt-3 grid border-t sm:grid-cols-2 lg:grid-cols-5">
+      <CardHeader title="New here? Try these in order" description="About two minutes. Click a step to open it; every page shows the graph query behind it." />
+      <ol className="mt-4 grid gap-2.5 px-5 pb-5 sm:grid-cols-2 lg:grid-cols-3">
         {steps.map((s, i) => (
-          <li key={s.to} className="border-b sm:border-r lg:border-b-0 [&:last-child]:border-r-0">
-            <a href={s.to} className="group block h-full p-4 transition-colors hover:bg-subtle">
-              <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
-              <span className="mt-1 block text-sm font-medium">{s.title}</span>
-              <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{s.text}</span>
+          <li key={s.to}>
+            <a
+              href={s.to}
+              className="group flex h-full items-start gap-3 rounded-lg border bg-background p-3.5 transition-colors hover:border-foreground/40 hover:bg-subtle focus-visible:border-foreground/40"
+            >
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs text-muted-foreground group-hover:border-foreground/40 group-hover:text-foreground">
+                {i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center justify-between gap-2 text-sm font-medium">
+                  {s.title}
+                  <ArrowRight size={15} className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" aria-hidden />
+                </span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{s.text}</span>
+              </span>
             </a>
           </li>
         ))}
@@ -67,7 +77,7 @@ export default function Overview() {
   const f = analysis.fairStats;
   const ring = analysis.rings[0];
   const hasBaseline = b.total > 0;
-  const kept = expertiseKept(analysis);
+  const kept = expertiseRetained(analysis);
 
   const n = useMemo(() => {
     const all = [...analysis.conflicts.values()];
@@ -91,9 +101,10 @@ export default function Overview() {
   const steps = [
     { to: href("ring"), title: "The ring alert", text: "Four fictional reviewers who score each other up, found as a loop." },
     { to: hiddenExample ? href("conflicts", hiddenExample) : href("conflicts", null, { rule: "SHARED_COAUTHORS" }), title: "A hidden link", text: "Two real researchers linked only through shared co-authors, with the papers." },
-    { to: href("assign", "S-05"), title: "The fair assignment", text: "Expertise matching alone vs. Fair Reviewer, and who was kept off." },
+    { to: href("assign", "S-05"), title: "The fair assignment", text: "Expertise matching alone vs. Fair Reviewer, and who was kept off. Approve it." },
     { to: href("ask"), title: "Ask the graph", text: "A question in plain English; each cited fact is re-checked." },
-    { to: href("query"), title: "The Cypher", text: "Run the queries yourself, as a table or a graph." },
+    { to: href("query"), title: "The Cypher", text: "Find every review loop yourself, as a table or a graph." },
+    { to: href("audit"), title: "The audit log", text: "Your approval and AI answers, linked to the people and papers in the graph." },
   ];
 
   const description = own
@@ -163,7 +174,7 @@ export default function Overview() {
                       ["Slots with a hidden link", b.softConflicts, f.softConflicts],
                       ...(ring ? [["Ring members reviewing each other", b.ringInternal, f.ringInternal]] : []),
                       ["Average expertise match", b.avgAffinity.toFixed(3), f.avgAffinity.toFixed(3)],
-                      ...(kept ? [["Expertise kept", "", kept]] : []),
+                      ...(kept ? [["Expertise retained", "", kept]] : []),
                     ].map(([label, x, y]) => (
                       <tr key={String(label)} className="table-row">
                         <td className="!px-0 text-muted-foreground">{label}</td>

@@ -49,7 +49,7 @@ function Cell({ mark, text, compact }: { mark: Mark; text: string; compact?: boo
   return (
     <span className="flex items-start gap-2">
       <span className={cx("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full", tone)} aria-label={mark}>{icon}</span>
-      {!compact && <span className="text-[13px] leading-snug text-muted-foreground">{text}</span>}
+      {!compact && <span className="text-[14px] leading-snug text-foreground/75">{text}</span>}
     </span>
   );
 }
@@ -62,22 +62,30 @@ function Cell({ mark, text, compact }: { mark: Mark; text: string; compact?: boo
 export function CompareTable({ compact = false }: { compact?: boolean }) {
   return (
     <div className="overflow-x-auto rounded-xl border">
-      <table className={cx("w-full text-sm", compact ? "min-w-[300px]" : "min-w-[640px]")}>
+      <table className={cx("w-full text-sm", compact ? "min-w-[300px]" : "min-w-[720px] table-fixed")}>
+        {!compact && (
+          <colgroup>
+            <col className="w-[28%]" />
+            <col className="w-[22%]" />
+            <col className="w-[26%]" />
+            <col className="w-[24%]" />
+          </colgroup>
+        )}
         <thead className="border-b bg-subtle text-left">
           <tr>
-            <th className="px-4 py-3 font-medium text-muted-foreground" />
-            <th className="px-3 py-3 font-medium">{compact ? "Usual check" : <>The usual check<span className="block text-xs font-normal text-muted-foreground">reported conflicts and email domains</span></>}</th>
-            <th className="px-3 py-3 font-medium">{compact ? "AI + pasted data" : <>An AI given the data<span className="block text-xs font-normal text-muted-foreground">our test, 10 Dec 2026</span></>}</th>
-            <th className="px-3 py-3 font-semibold">Fair Reviewer</th>
+            <th className="px-4 py-3 text-[13px] font-medium text-muted-foreground">{compact ? "" : "What a chair needs"}</th>
+            <th className="px-4 py-3 font-medium">{compact ? "Usual check" : <>The usual check<span className="block text-[12.5px] font-normal text-muted-foreground">reported conflicts and email domains</span></>}</th>
+            <th className="px-4 py-3 font-medium">{compact ? "AI + pasted data" : <>An AI given the data<span className="block text-[12.5px] font-normal text-muted-foreground">our test, 10 Dec 2026</span></>}</th>
+            <th className="border-l bg-clean-soft/60 px-4 py-3 font-semibold">Fair Reviewer{!compact && <span className="block text-[12.5px] font-normal text-muted-foreground">graph queries on Relate</span>}</th>
           </tr>
         </thead>
         <tbody className="divide-y">
           {ROWS.map((r) => (
             <tr key={r.need}>
-              <td className={cx("px-4 py-3 align-top", compact ? "text-[13px]" : "font-medium")}>{r.need}</td>
-              <td className="px-3 py-3 align-top"><Cell mark={r.usual[0]} text={r.usual[1]} compact={compact} /></td>
-              <td className="px-3 py-3 align-top"><Cell mark={r.chatbot[0]} text={r.chatbot[1]} compact={compact} /></td>
-              <td className="px-3 py-3 align-top"><Cell mark={r.fair[0]} text={r.fair[1]} compact={compact} /></td>
+              <td className={cx("px-4 py-3.5 align-top", compact ? "text-[13px]" : "text-[14.5px] font-medium leading-snug")}>{r.need}</td>
+              <td className="px-4 py-3.5 align-top"><Cell mark={r.usual[0]} text={r.usual[1]} compact={compact} /></td>
+              <td className="px-4 py-3.5 align-top"><Cell mark={r.chatbot[0]} text={r.chatbot[1]} compact={compact} /></td>
+              <td className="border-l bg-clean-soft/40 px-4 py-3.5 align-top"><Cell mark={r.fair[0]} text={r.fair[1]} compact={compact} /></td>
             </tr>
           ))}
         </tbody>

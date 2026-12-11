@@ -27,7 +27,7 @@ export default function RingPage() {
   const shown = useMemo(() => (g ? only(g, view) : null), [g, view]);
 
   useEffect(() => {
-    if (ring) ringGraph(ring.members, base.people).then(setG);
+    if (ring) ringGraph(ring.members, base.people, ring.cycles[0]?.members).then(setG);
   }, [ring, base.people]);
 
   if (!ring) {
@@ -90,12 +90,14 @@ export default function RingPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid gap-6 lg:grid-cols-5 [&>*]:min-w-0">
         <Card className="lg:col-span-3">
           <CardHeader title="The loop" description={`${longest.members.map(name).join(" › ")} › ${name(longest.members[0])}`} />
           <CardBody>
-            <div className="mb-3">
+            <div className="mb-3 flex items-center gap-3 overflow-x-auto">
+              <span className="shrink-0 text-[13px] text-muted-foreground">Show</span>
               <Segmented
+                nowrap
                 value={view}
                 onChange={setView}
                 options={[
@@ -108,6 +110,7 @@ export default function RingPage() {
             {shown && <PathGraph key={view} data={shown} layout="circle" height={400} />}
             <p className="mt-3 text-[13px] text-muted-foreground">
               {view !== "coauthors" && "Each arrow means: this reviewer asked to review the other's paper and gave it 8 or more out of 10. "}
+              {view !== "coauthors" && ring.cycles.length > 1 && `Thick arrows are the main loop; faint ones are the other high scores among the same people (${ring.cycles.length} cycles in all). `}
               {view !== "loop" && hubs.length > 0 && `Dashed lines are co-authorship: amber nodes are the ${hubs.length === 1 ? "person" : `${hubs.length} people`} the members share as co-authors, though no two members wrote together.`}
             </p>
           </CardBody>
@@ -153,7 +156,7 @@ export default function RingPage() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <Card>
           <CardHeader title="Per paper" description="Average scores from ring members and from independent reviewers" />
           <CardBody className="pt-2">

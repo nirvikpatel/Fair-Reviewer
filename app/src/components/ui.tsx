@@ -152,9 +152,11 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="rounded-lg border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">{children}</div>;
 }
 
-export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({ value, options, onChange, nowrap }: {
+  value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; nowrap?: boolean;
+}) {
   return (
-    <div className="inline-flex flex-wrap rounded-lg bg-muted p-1" role="tablist">
+    <div className={cx("inline-flex rounded-lg bg-muted p-1", nowrap ? "flex-nowrap" : "flex-wrap")} role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
@@ -162,7 +164,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            "rounded-md px-3 py-1 text-[13px] font-medium transition-colors",
+            "whitespace-nowrap rounded-md px-3 py-1 text-[13px] font-medium transition-colors",
             value === o.value ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
           )}
         >

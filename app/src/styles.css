@@ -56,7 +56,8 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* Darker than the shadcn default (0.556) so secondary text, labels and table headers pass WCAG AA comfortably (about 6:1 on white). */
+  --muted-foreground: oklch(0.5 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --border: oklch(0.922 0 0);
@@ -96,7 +97,7 @@
 }
 
 @layer components {
-  .table-head th { @apply h-10 px-3 text-left text-xs font-medium text-muted-foreground; }
+  .table-head th { @apply h-10 px-3 text-left text-[12.5px] font-medium text-muted-foreground; }
   .table-row td { @apply px-3 py-3 align-top; }
 }
 
@@ -131,3 +132,7 @@
 .code-com { color: oklch(0.556 0 0); font-style: italic; }
 .code-param { color: oklch(0.666 0.157 58.3); }
 .code-label { color: oklch(0.541 0.247 293); }
+
+/* The console editor overlays highlighted text under a transparent textarea: keep every glyph the same width. */
+.code-editor .code-kw { font-weight: inherit; }
+.code-editor .code-com { font-style: normal; }
